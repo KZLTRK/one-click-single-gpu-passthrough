@@ -80,7 +80,7 @@ Denenen bilgisayar:
 | **PCI adresi** | Kartın anakarttaki kapı numarası, örneğin `0000:0a:00.0` |
 | **IOMMU grubu** | Birlikte verilmesi gereken aygıtlar. Kapı komşuları gibidir: birini taşırsanız öbürleri de gelir |
 | **vfio-pci** | Aygıtı Linux'tan alıp sanal makineye hazırlayan sürücü |
-| **BAR / Resizable BAR** | İşlemcinin kart belleğine baktığı pencere. Betik geçişte küçültür, dönüşte büyütür |
+| **BAR / Resizable BAR** | İşlemcinin kart belleğine baktığı pencere. Resizable BAR bu pencereyi büyütür. Sanal makine bilerek küçük pencereyle başlar; [tam boy sonradan açılır](#-örnek-windows-11-ve-ikinci-bir-makine) |
 | **S3 / derin uyku** | Yalnız belleğin elektrik aldığı uyku. Dönüşte kartı temizleyen şey budur |
 | **Kanca** (hook) | libvirt'in makine açılırken ve kapanırken çalıştırdığı betik |
 
@@ -341,13 +341,31 @@ Menüye sonunda `windows` yazan ikinci bir kısayol eklenir. Bu makinenin bütü
 Windows 11 için ayrıca:
 
 - **TPM:** Windows 11 sanal bir TPM kullanır. Klasörünü `NVRAM` satırına ekleyin ki her geçişte o da yedeklensin: `NVRAM="/yol/ornek_VARS.fd /yol/tpm2"`. Yolu `sudo find /var/lib/libvirt/swtpm -name tpm2` gösterir.
-- **Resizable BAR:** Sanal makineye başta 256 MB'lık küçük pencere verilir, çünkü en güvenlisi budur. Görüntü geldikten sonra tam boyu denemek için:
+- **Resizable BAR:** İşlemcinin, ekran kartı belleğinin küçük bir parçası yerine tamamını tek seferde görmesini sağlar; bazı oyunları hızlandırabilir.
+
+  **Başta kapalı görünmesi hata değildir.** Kurulum bilerek 256 MB'lık küçük pencereyle başlar; böylece ilk geçişte sorun çıkarabilecek bir şey eksilir. BIOS ayarınız değişmez, dönüşte Linux eski boyutuna kavuşur.
+
+  **Tam boyu açmak:** Önce küçük pencereyle bir kez sorunsuz gidip dönün. Sonra Linux'ta, sanal makine kapalıyken:
 
   ```bash
   sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
   ```
 
-  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez. Denenen bilgisayarda Resizable BAR, özgün düzenekle Windows içinde açık görüldü; bu depodaki sürümle yapılan geçişte tam pencere verildi ama Windows içinden ayrıca bakılmadı. Kendi bilgisayarınızda ekran kartı yazılımının Resizable BAR satırından denetleyin.
+  Ayar bir sonraki geçişte denenir. Görüntü gelirse Windows'u Başlat menüsünden kapatın; tam boy kalıcı olur.
+
+  **Görüntü gelmezse:** Kasanın güç düğmesine 10 saniye içinde 3 kez kısa basın. Sanal makine zorla kapanır, Linux geri gelir. Sonra küçük pencereye dönün:
+
+  ```bash
+  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar kucuk
+  ```
+
+  Güç düğmesine basınca betik küçük pencereye zaten kendisi döner; bu komut işi sağlama alır. 15 dakikalık sınıra güvenmeyin: ilk başarılı geçişten sonra kalkar. Hangi ayarın seçili olduğunu aynı komutu `bar` sözünden sonrasını yazmadan çalıştırarak görebilirsiniz (`kucuk`: küçük, `dene`: tam boy sonraki geçişte denenecek, `tam`: tam boy kalıcı).
+
+  **Windows'ta açık mı?** Aygıt Yöneticisi > Görüntü bağdaştırıcıları > ekran kartınız > Özellikler > Kaynaklar yolunu izleyin. Listede "Büyük Bellek Aralığı" (Large Memory Range) varsa açıktır. AMD yazılımında adı Smart Access Memory'dir; Performans > Ayarlama (Tuning) sayfasındadır.
+
+  **Ne denendi?** 2026-12-29'da önceki düzende kullanıcı Windows içinde açık olduğunu gördü. 2026-12-30'da bu depodaki sürüm tam boy pencereyle sorunsuz gidip döndü, ama Windows içinden açık mı diye bakılmadı. O geçişte ayar önceki düzenden taşınmıştı; `bar tam` komutuyla açıp geçiş yapmak **denenmedi**. Başka bilgisayarlarda **hiç denenmedi**.
+
+  Windows ilk ve tek makinenizse komutlardaki `tek-gpu-windows` yerine `tek-gpu` yazın.
 - **Kapatma:** Başlat menüsünden **Kapat**'ı seçin, "Yeniden başlat"ı değil. Süre sınırı açıkken Windows güncellemesi başlatmayın; sınır dolunca makine zorla kapatılabilir.
 
 ## 🧹 Geri alma

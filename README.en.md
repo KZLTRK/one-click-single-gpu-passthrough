@@ -80,7 +80,7 @@ The tested computer:
 | **PCI address** | The card's house number on the motherboard, such as `0000:0a:00.0` |
 | **IOMMU group** | Devices that must be handed over together. Like very close neighbours: move one and the rest come along |
 | **vfio-pci** | The driver that takes a device from Linux and prepares it for a VM |
-| **BAR / Resizable BAR** | The window through which the CPU sees the card's memory. The script shrinks it on the way out and restores it on the way back |
+| **BAR / Resizable BAR** | The window through which the CPU sees the card's memory. Resizable BAR makes this window bigger. The VM starts with a small window on purpose; [you can switch to full size later](#-example-windows-11-and-a-second-vm) |
 | **S3 / deep sleep** | Sleep in which only the memory stays powered. This is what cleans the card |
 | **Hook** | A script that libvirt runs when a VM starts and stops |
 
@@ -343,13 +343,31 @@ A second shortcut ending in `windows` appears in the menu. Everything for this V
 Also for Windows 11:
 
 - **TPM:** Windows 11 uses a virtual TPM. Add its folder to the `NVRAM` line so that it is backed up on every switch too: `NVRAM="/path/ornek_VARS.fd /path/tpm2"`. `sudo find /var/lib/libvirt/swtpm -name tpm2` shows the path.
-- **Resizable BAR:** The VM first gets a small 256 MB window because that is the safest choice. Once you have a picture, try the full size:
+- **Resizable BAR:** It lets the CPU see all of the graphics card's memory at once instead of a small part of it; this can make some games faster.
+
+  **It is not an error if it looks disabled at first.** The setup starts with a small 256 MB window on purpose, so there is one less thing that can go wrong on the first switch. Your BIOS setting does not change, and Linux gets its old size back on the return.
+
+  **Turning on the full size:** First make one trouble-free round trip with the small window. Then, in Linux, with the VM shut down:
 
   ```bash
-  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
+  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam      # tam = full
   ```
 
-  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting. On the tested computer Resizable BAR was seen enabled inside Windows with the original setup; in the switch with the version in this repo the full window was given, but it was not separately checked from inside Windows. On your own computer, check the Resizable BAR line in your graphics software.
+  The setting is tried on the next switch. If you get a picture, shut Windows down from the Start menu; the full size becomes permanent.
+
+  **If there is no picture:** Press the PC's power button briefly 3 times within 10 seconds. The VM is forced off and Linux comes back. Then go back to the small window:
+
+  ```bash
+  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar kucuk    # kucuk = small
+  ```
+
+  After a power button press the script already goes back to the small window by itself; this command makes sure. Do not rely on the 15-minute limit: it is lifted after the first successful switch. To see which setting is selected, run the same command with nothing after `bar` (`kucuk`: small, `dene`: full size will be tried on the next switch, `tam`: full size is permanent).
+
+  **Is it on in Windows?** Go to Device Manager > Display adapters > your graphics card > Properties > Resources. If "Large Memory Range" is in the list, it is on. AMD's software calls it Smart Access Memory; it is on the Performance > Tuning page.
+
+  **What was tested?** On 2026-12-29, with the previous setup, the user saw it enabled inside Windows. On 2026-12-30 the version in this repo made a trouble-free round trip with the full-size window, but nobody looked inside Windows to see whether it was on. In that switch the setting had been carried over from the previous setup; turning it on with the `bar tam` command and then switching is **untested**. It has **never been tested** on other computers.
+
+  If Windows is your first and only VM, write `tek-gpu` instead of `tek-gpu-windows` in the commands.
 - **Shutting down:** Choose **Shut down** in the Start menu, not "Restart". Do not start a Windows update while the trial limit is active; when the limit runs out, the VM may be forced off.
 
 ## 🧹 Undo
