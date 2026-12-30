@@ -21,9 +21,10 @@ You have **one** graphics card, and both Linux and a virtual machine want it. Th
 8. [Common errors and fixes](#-common-errors-and-fixes)
 9. [Known issues](#-known-issues)
 10. [Example: macOS](#-example-macos)
-11. [Undo](#-undo)
-12. [What does each file do?](#-what-does-each-file-do)
-13. [License and responsibility](#-license-and-responsibility)
+11. [Example: Windows 11 and a second VM](#-example-windows-11-and-a-second-vm)
+12. [Undo](#-undo)
+13. [What does each file do?](#-what-does-each-file-do)
+14. [License and responsibility](#-license-and-responsibility)
 
 ## 🎯 What does it actually do?
 
@@ -51,6 +52,7 @@ That nap is the key idea of this repo. Some AMD cards crash the Linux driver if 
 | The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **1 real round trip** was made with macOS Sequoia 15: no reboot, and the desktop was back about 17 seconds after the VM shut down. The watchdog's recovery paths have **not been tested** in a real failure |
 | `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. `kur.sh` was installed on one real system; `kaldir.sh` has **not been run on a real system** |
 | `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it**; the real test used a GPU VM that already existed |
+| Windows 11 with this repo | Installed as a second VM on the same computer. **Not tested in a real switch yet** |
 | AMD cards other than the RX 6600 | **Untested** |
 | NVIDIA and Intel graphics cards | **Unsupported and untested**; the scripts are written for `amdgpu` |
 | Intel CPUs | **Untested** |
@@ -182,7 +184,7 @@ virsh -c qemu:///system dumpxml --inactive ornek-gpu > gpu.xml
 ./makine_uret.py --denetle gpu.xml ayar.conf
 ```
 
-It should print `DEFINITION OK`. If not, it lists the differences.
+It should print `DEFINITION OK`. If not, it lists the differences. A common one: the drafted `EK_AYGITLAR` contains a USB controller that your VM does not have; remove it from the line. If your VM already takes the keyboard and mouse one by one, you can leave `USB_TEKTEK` empty too.
 
 > [!IMPORTANT]
 > Do not start `ornek-gpu` before step 6 is finished. Both VMs use the same disk and **must never run at the same time**; once installed, the hook prevents it.
@@ -195,7 +197,7 @@ First look at what it would do. Without options it only prints the plan:
 ./kur.sh
 ```
 
-If `CONFLICT` appears above the plan, you still have an older libvirt hook for the same VM. Both would try to move the card at the same time, so the installer stops. Move the old hook **out of** the `/etc/libvirt/hooks` folder and remove your old menu shortcut too. Hooks for other VMs can stay.
+If `CONFLICT` appears above the plan, you still have an older libvirt hook for the same VM. Both would try to move the card at the same time, so the installer stops. Move the old hook **out of** the `/etc/libvirt/hooks` folder and remove your old menu shortcut too. Hooks for other VMs can stay, and so can hooks that only act on `started` and `stopped` (for example to share a folder).
 
 If you are happy with the plan:
 
@@ -321,6 +323,33 @@ Details that worked on the original setup:
 > [!CAUTION]
 > Apple's macOS license does **not** permit running macOS on computers that are not Apple-branded. Following this example is your decision and your responsibility.
 
+## 🪟 Example: Windows 11 and a second VM
+
+Each VM is installed under its own name, **side by side**, without touching the other. Once your first VM works, repeat steps 4, 5 and 6 for the second one with a separate settings file:
+
+```bash
+./denetle.sh --en --ayar win11 > ayar-windows.conf    # then fill in the empty lines
+./kur.sh --name windows                               # shows the plan
+sudo ./kur.sh --name windows --apply
+sudo /usr/local/lib/tek-gpu-windows/gecis.sh denetle && echo READY
+```
+
+A second shortcut ending in `windows` appears in the menu. Everything for this VM is called `tek-gpu-windows`; its log is `/var/log/tek-gpu-windows.log` and its watchdog is `tek-gpu-windows-bekci.service`.
+
+**Did it work?** The last command should print `READY` and the menu should show two shortcuts. Only one VM can run at a time; if you try to start the other, the switch stops before it begins.
+
+Also for Windows 11:
+
+- **TPM:** Windows 11 uses a virtual TPM. Add its folder to the `NVRAM` line so that it is backed up on every switch too: `NVRAM="/path/ornek_VARS.fd /path/tpm2"`. `sudo find /var/lib/libvirt/swtpm -name tpm2` shows the path.
+- **Resizable BAR:** The VM first gets a small 256 MB window because that is the safest choice. Once you have a picture, try the full size:
+
+  ```bash
+  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
+  ```
+
+  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting.
+- **Shutting down:** Choose **Shut down** in the Start menu, not "Restart". Do not start a Windows update while the trial limit is active; when the limit runs out, the VM may be forced off.
+
 ## 🧹 Undo
 
 1. Shut the VM down and return to the Linux desktop.
@@ -330,7 +359,7 @@ Details that worked on the original setup:
    sudo ./kaldir.sh
    ```
 
-   Installed files are removed. Files that existed before the installation are restored from the backup.
+   Installed files are removed. Files that existed before the installation are restored from the backup. For an extra VM: `sudo ./kaldir.sh --name windows`.
 3. Remove the GPU VM's definition. Do not leave out `--keep-nvram`; the windowed VM uses that file too:
 
    ```bash
@@ -361,7 +390,7 @@ The log and backups are kept for inspection: `/var/log/tek-gpu.log`, `/var/lib/t
 If you change the scripts:
 
 ```bash
-bash sinama/sina_gecis.sh && python3 sinama/sina_bekci.py
+bash sinama/sina_gecis.sh && python3 sinama/sina_bekci.py && bash sinama/sina_kur.sh
 ```
 
 ## 📜 License and responsibility

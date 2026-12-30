@@ -1,5 +1,6 @@
 # Size özel dosyalar: adres, MAC ve UUID içerir / your private files
 ayar.conf
+ayar-*.conf
 *.xml
 *.log
 # Diskler, ekran kartı ROM'u, NVRAM / disks, GPU ROM, NVRAM

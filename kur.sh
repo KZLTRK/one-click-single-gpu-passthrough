@@ -2,40 +2,62 @@
 # Kurulum. Seçeneksiz çalışınca HİÇBİR ŞEYİ DEĞİŞTİRMEZ, yalnız ne yapacağını gösterir. / No options = dry run.
 #   ./kur.sh                  ne yapılacağını göster / show the plan
 #   sudo ./kur.sh --uygula    yedek al ve kur        / back up and install (--apply)
-# Geri alma / undo: sudo ./kaldir.sh
+# İkinci bir makine için / for a second VM:  --ad windows  (--name windows); ayarı / settings: ayar-windows.conf
+# Geri alma / undo: sudo ./kaldir.sh [--ad windows]
 set -eu
 B=$(cd "$(dirname "$0")" && pwd); HEDEF=${HEDEF:-}      # HEDEF: yalnız sınama için sahte kök
 DIL=en; case ${LC_ALL:-${LANG:-}} in tr*) DIL=tr ;; esac
 m() { if [ "$DIL" = tr ]; then echo "$1"; else echo "$2"; fi; }
-UYGULA=""; case ${1:-} in "") ;; --uygula|--apply) UYGULA=1 ;; *) sed -n '2,5p' "$0"; exit 2 ;; esac
-AYAR=$B/ayar.conf; L=/usr/local/lib/tek-gpu; Y=/var/lib/tek-gpu-kurulum
-[ -r "$AYAR" ] || { m "ayar.conf yok. Önce: ./denetle.sh --ayar MAKINE > ayar.conf" "ayar.conf is missing. First: ./denetle.sh --ayar VMNAME > ayar.conf"; exit 1; }
+UYGULA="" EK="" SEC=""
+while [ $# -gt 0 ]; do case $1 in
+    --uygula|--apply) UYGULA=1 ;;
+    --ad|--name) EK=${2:-}; [ $# -gt 1 ] && shift
+        # Bu adlar kendi birim ve klasör adlarımızla çakışırdı.
+        # tr: Türkçe dil ayarında [a-z] aralığı "w" harfini kapsamaz.
+        [[ -n $EK && -z $(printf %s "$EK" | LC_ALL=C tr -d 'a-z0-9') && ! $EK =~ ^(bekci|usb|kurulum|donus|son)$ ]] || { m "--ad: yalnız küçük harf ve rakam (bekci, usb, kurulum, donus, son olamaz)" "--name: lowercase letters and digits only (not bekci, usb, kurulum, donus, son)"; exit 2; } ;;
+    *) sed -n '2,6p' "$0"; exit 2 ;; esac; shift; done
+N=tek-gpu${EK:+-$EK}      # bu kurulumun adı; bütün dosya, birim ve klasör adları bundan türer
+[ -z "$EK" ] || SEC=" --ad $EK"
+AYARAD=ayar${EK:+-$EK}.conf; AYAR=$B/$AYARAD; L=/usr/local/lib/$N; Y=/var/lib/$N-kurulum
+[ -r "$AYAR" ] || { m "$AYARAD yok. Önce: ./denetle.sh --ayar MAKINE > $AYARAD" "$AYARAD is missing. First: ./denetle.sh --ayar VMNAME > $AYARAD"; exit 1; }
 # shellcheck disable=SC1090
 . "$AYAR"
 for v in MAKINE GPU GPU_SES KOK DAL CIP KIMLIK BAR0_TAM GEREKEN_MB; do
-    [ -n "${!v:-}" ] || { m "ayar.conf içinde $v boş" "$v is empty in ayar.conf"; exit 1; }
+    [ -n "${!v:-}" ] || { m "$AYARAD içinde $v boş" "$v is empty in $AYARAD"; exit 1; }
 done
 if [ -z "$HEDEF" ]; then
     kimlik=$(head -c4 "/sys/bus/pci/devices/$GPU/config" 2>/dev/null | od -An -tx1 | tr -d ' \n')
     [ "$kimlik" = "$KIMLIK" ] || { m "GPU=$GPU bu bilgisayardaki kart değil; örnek adresler kalmış olabilir." "GPU=$GPU is not the card in this PC; did you keep the example addresses?"; exit 1; }
-    [ ! -e /run/tek-gpu/alindi ] || { m "Geçiş sürüyor; önce sanal makineyi kapatın." "A switch is in progress; shut the VM down first."; exit 1; }
+    for f in /run/tek-gpu*/alindi; do [ ! -e "$f" ] || { m "Geçiş sürüyor; önce sanal makineyi kapatın." "A switch is in progress; shut the VM down first."; exit 1; }; done
 fi
 KULLANICI=${SUDO_USER:-}
 [ -n "$KULLANICI" ] || [ -z "${PKEXEC_UID:-}" ] || KULLANICI=$(id -nu "$PKEXEC_UID")
 [ -n "$KULLANICI" ] || KULLANICI=$(id -nu)
 if [ -n "$UYGULA" ]; then
-    [ -n "$HEDEF" ] || [ "$(id -u)" = 0 ] || { m "Yönetici izni gerekir: sudo ./kur.sh --uygula" "Needs root: sudo ./kur.sh --uygula"; exit 1; }
+    [ -n "$HEDEF" ] || [ "$(id -u)" = 0 ] || { m "Yönetici izni gerekir: sudo ./kur.sh$SEC --uygula" "Needs root: sudo ./kur.sh$SEC --uygula"; exit 1; }
     [ "$KULLANICI" != root ] || { m "Root oturumundan değil, kendi kullanıcınızdan sudo ile çalıştırın." "Run this with sudo from your own user, not from a root shell."; exit 1; }
 fi
-# Aynı makine için başka bir kanca varsa iki düzenek kartı aynı anda taşımaya kalkar.
+# Aynı makine için başka bir kanca varsa iki düzenek kartı aynı anda taşımaya kalkar. Yalnız "started" ve
+# "stopped" anlarında çalışan kancalar (ör. klasör paylaşımı) kartla ilgilenemez, onlara karışılmaz.
 for f in "$HEDEF"/etc/libvirt/hooks/qemu "$HEDEF"/etc/libvirt/hooks/qemu.d/*; do
-    [ -f "$f" ] && [ "${f##*/}" != tek-gpu ] && grep -v '^ *#' "$f" | grep -qwF -- "$MAKINE" || continue
+    [ -f "$f" ] || continue
+    case ${f##*/} in tek-gpu|tek-gpu-*) continue ;; esac
+    grep -v '^ *#' "$f" | grep -qwF -- "$MAKINE" && grep -v '^ *#' "$f" | grep -qE 'prepare|release' || continue
     m "ÇAKIŞMA: $f zaten $MAKINE için çalışıyor. Yedekleyip hooks klasörünün dışına taşıyın." "CONFLICT: $f already handles $MAKINE. Back it up and move it out of the hooks folder."
     [ -z "$UYGULA" ] || exit 1
 done
+for f in "$HEDEF"/etc/tek-gpu*/ayar.conf; do
+    [ -f "$f" ] && [ "$f" != "$HEDEF/etc/$N/ayar.conf" ] && ( . "$f"; [ "$MAKINE" = "$(. "$AYAR"; echo "$MAKINE")" ] ) || continue
+    m "ÇAKIŞMA: $MAKINE zaten başka adla kurulu: $f" "CONFLICT: $MAKINE is already installed under another name: $f"
+    [ -z "$UYGULA" ] || exit 1
+done
 [ -z "$UYGULA" ] || { mkdir -p "$HEDEF$Y/yedek"; touch "$HEDEF$Y/liste"; }
-kural=$(mktemp); trap 'rm -f -- "$kural"' EXIT
-sed "s/@KULLANICI@/$KULLANICI/" "$B/dosyalar/61-tek-gpu.rules" >"$kural"
+G=$(mktemp -d); trap 'rm -rf -- "$G"' EXIT
+for f in "$B"/dosyalar/*; do
+    [ -f "$f" ] || continue
+    sed "s/@KULLANICI@/$KULLANICI/; s/tek-gpu/$N/g" "$f" >"$G/$(basename "$f" | sed "s/tek-gpu/$N/")"
+done
+[ -z "$EK" ] || sed -i "/^Name/s/\$/: $EK/" "$G/$N.desktop"
 
 koy() { # kip kaynak hedef
     local h=$HEDEF$3 ne
@@ -52,18 +74,18 @@ koy() { # kip kaynak hedef
 
 if [ -n "$UYGULA" ]; then m "Kuruluyor (kullanıcı: $KULLANICI):" "Installing (user: $KULLANICI):"
 else m "PLAN, hiçbir şey değiştirilmedi (kullanıcı: $KULLANICI):" "PLAN, nothing was changed (user: $KULLANICI):"; fi
-for f in gecis.sh tek-gpu.sh son-care.sh kart_yazmac.py; do koy 755 "$B/dosyalar/$f" "$L/$f"; done
-for f in bekci.py usb_aktar.py; do koy 644 "$B/dosyalar/$f" "$L/$f"; done
-for f in tek-gpu.service tek-gpu-bekci.service tek-gpu-usb.service; do koy 644 "$B/dosyalar/$f" "/etc/systemd/system/$f"; done
-koy 755 "$B/dosyalar/kapanis-sonu.sh" /usr/lib/systemd/system-shutdown/tek-gpu.sh
-koy 644 "$kural" /etc/polkit-1/rules.d/61-tek-gpu.rules
-koy 755 "$B/dosyalar/kanca.sh" /etc/libvirt/hooks/qemu.d/tek-gpu
-koy 644 "$B/dosyalar/tek-gpu.desktop" /usr/local/share/applications/tek-gpu.desktop
-koy 644 "$AYAR" /etc/tek-gpu/ayar.conf
+for f in gecis.sh $N.sh son-care.sh kart_yazmac.py; do koy 755 "$G/$f" "$L/$f"; done
+for f in bekci.py usb_aktar.py; do koy 644 "$G/$f" "$L/$f"; done
+for f in $N.service $N-bekci.service $N-usb.service; do koy 644 "$G/$f" "/etc/systemd/system/$f"; done
+koy 755 "$G/kapanis-sonu.sh" /usr/lib/systemd/system-shutdown/$N.sh
+koy 644 "$G/61-$N.rules" /etc/polkit-1/rules.d/61-$N.rules
+koy 755 "$G/kanca.sh" /etc/libvirt/hooks/qemu.d/$N
+koy 644 "$G/$N.desktop" /usr/local/share/applications/$N.desktop
+koy 644 "$AYAR" /etc/$N/ayar.conf
 echo
-if [ -z "$UYGULA" ]; then m "Kurmak için: sudo ./kur.sh --uygula" "To install: sudo ./kur.sh --uygula"; exit 0; fi
+if [ -z "$UYGULA" ]; then m "Kurmak için: sudo ./kur.sh$SEC --uygula" "To install: sudo ./kur.sh$SEC --uygula"; exit 0; fi
 if [ -z "$HEDEF" ]; then
-    mkdir -p /var/lib/tek-gpu; touch /var/log/tek-gpu.log; chmod 644 /var/log/tek-gpu.log
+    mkdir -p /var/lib/$N; touch /var/log/$N.log; chmod 644 /var/log/$N.log
     systemctl daemon-reload
 fi
 m "Kuruldu; hiçbir geçiş başlatılmadı. Sıradaki: sudo $L/gecis.sh denetle" "Installed; no switch was started. Next: sudo $L/gecis.sh denetle"

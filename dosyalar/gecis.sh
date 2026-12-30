@@ -237,7 +237,9 @@ al_adimlar() {
     modprobe vfio-pci disable_idle_d3=1 2>>"$GUNLUK" || { hata "vfio-pci yüklenemedi"; return 1; }
     gunluk "disable_idle_d3=$(cat "$SYS/module/vfio_pci/parameters/disable_idle_d3" 2>/dev/null)"
 
-    if [ -n "$NVRAM" ] && [ -e "$NVRAM" ]; then mkdir -p "$YEDEK/son" && cp -a "$NVRAM" "$YEDEK/son/" 2>>"$GUNLUK"; fi
+    for s in $NVRAM; do # Windows 11'de TPM klasörü de burada olabilir
+        [ ! -e "$s" ] || { mkdir -p "$YEDEK/son" && cp -a "$s" "$YEDEK/son/" 2>>"$GUNLUK"; } || gunluk "UYARI: yedeklenemedi: $s"
+    done
 
     for s in $SERVISLER; do
         systemctl is-active -q $s && echo $s

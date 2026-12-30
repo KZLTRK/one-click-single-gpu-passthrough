@@ -16,6 +16,6 @@ EK_AYGITLAR="0000:0c:00.3 0000:0c:00.4"          # bütünüyle verilecekler (US
 USB_TEKTEK=0000:02:00.0     # aygıtları tek tek aktarılacak USB denetleyicisi / USB controller passed device by device
 GEREKEN_MB=8892             # makinenin belleği + 700 / VM memory + 700
 DOSYALAR="/var/lib/libvirt/images/ornek.qcow2"   # geçişten önce var olması gerekenler / files that must exist
-NVRAM=/var/lib/libvirt/qemu/nvram/ornek_VARS.fd  # her geçişte yedeklenir / backed up on every switch
+NVRAM=/var/lib/libvirt/qemu/nvram/ornek_VARS.fd  # her geçişte yedeklenir; TPM klasörü de eklenebilir / backed up on every switch; may also list a TPM folder
 SERVISLER=""                # geçişte durup dönüşte açılacak hizmetler, ör. "lactd" / services to pause
 DONUS_KOMUTU=""             # isteğe bağlı: dönüş bitince root olarak çalışacak kendi komutunuz / optional command run as root after the return

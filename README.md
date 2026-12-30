@@ -21,9 +21,10 @@ Bilgisayarınızda **tek** ekran kartı var ve onu hem Linux hem de bir sanal ma
 8. [Sık hatalar ve çözümleri](#-sık-hatalar-ve-çözümleri)
 9. [Bilinen sorunlar](#-bilinen-sorunlar)
 10. [Örnek: macOS](#-örnek-macos)
-11. [Geri alma](#-geri-alma)
-12. [Hangi dosya ne işe yarıyor?](#-hangi-dosya-ne-işe-yarıyor)
-13. [Lisans ve sorumluluk](#-lisans-ve-sorumluluk)
+11. [Örnek: Windows 11 ve ikinci bir makine](#-örnek-windows-11-ve-ikinci-bir-makine)
+12. [Geri alma](#-geri-alma)
+13. [Hangi dosya ne işe yarıyor?](#-hangi-dosya-ne-işe-yarıyor)
+14. [Lisans ve sorumluluk](#-lisans-ve-sorumluluk)
 
 ## 🎯 Bu tam olarak ne yapıyor?
 
@@ -51,6 +52,7 @@ Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makined
 | Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. macOS Sequoia 15 ile **1 gerçek gidiş dönüş** yapıldı: yeniden başlatma olmadı, sanal makine kapandıktan yaklaşık 17 saniye sonra masaüstü geldi. Bekçinin kurtarma yolları gerçek bir arızada **denenmedi** |
 | `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. `kur.sh` bir gerçek sisteme kuruldu; `kaldir.sh` **gerçek sistemde çalıştırılmadı** |
 | `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı**; gerçek deneme, önceden var olan kartlı bir makineyle yapıldı |
+| Bu depoyla Windows 11 | Aynı bilgisayara ikinci makine olarak kuruldu. **Gerçek geçişte henüz denenmedi** |
 | RX 6600 dışındaki AMD kartlar | **Denenmedi** |
 | NVIDIA ve Intel ekran kartları | **Desteklenmiyor, denenmedi**; betikler `amdgpu` sürücüsüne göre yazıldı |
 | Intel işlemciler | **Denenmedi** |
@@ -180,7 +182,7 @@ virsh -c qemu:///system dumpxml --inactive ornek-gpu > gpu.xml
 ./makine_uret.py --denetle gpu.xml ayar.conf
 ```
 
-`TANIM UYGUN` yazmalı. Yazmazsa farkları tek tek söyler.
+`TANIM UYGUN` yazmalı. Yazmazsa farkları tek tek söyler. Sık görülen fark: taslaktaki `EK_AYGITLAR`, makinenizde olmayan bir USB denetleyicisi içerir; onu satırdan silin. Makineniz klavye ve fareyi zaten tek tek alıyorsa `USB_TEKTEK` satırını da boş bırakabilirsiniz.
 
 > [!IMPORTANT]
 > `ornek-gpu` makinesini 6. adım bitmeden başlatmayın. İki makine aynı diski kullanır ve **aynı anda açılmamalıdır**; kurulumdan sonra kanca bunu engeller.
@@ -193,7 +195,7 @@ virsh -c qemu:///system dumpxml --inactive ornek-gpu > gpu.xml
 ./kur.sh
 ```
 
-Planın üstünde `ÇAKIŞMA` yazıyorsa aynı makine için eskiden kalma bir libvirt kancanız var demektir. İkisi kartı aynı anda taşımaya kalkar; bu yüzden kurulum durur. Eski kancayı `/etc/libvirt/hooks` klasörünün **dışına** taşıyın, eski menü kısayolunuzu da kaldırın. Başka makinelere ait kancalar kalabilir.
+Planın üstünde `ÇAKIŞMA` yazıyorsa aynı makine için eskiden kalma bir libvirt kancanız var demektir. İkisi kartı aynı anda taşımaya kalkar; bu yüzden kurulum durur. Eski kancayı `/etc/libvirt/hooks` klasörünün **dışına** taşıyın, eski menü kısayolunuzu da kaldırın. Başka makinelere ait kancalar ve yalnız `started` ile `stopped` anlarında çalışanlar (örneğin klasör paylaşımı açanlar) kalabilir.
 
 Plan içinize sindiyse:
 
@@ -319,6 +321,33 @@ Dağıtım farkları (denenmedi): betikler `libvirtd.service`, `display-manager.
 > [!CAUTION]
 > Apple'ın macOS lisansı, macOS'un Apple markalı olmayan bilgisayarlarda kullanılmasına **izin vermez**. Bu örneği uygulamak sizin kararınız ve sizin sorumluluğunuzdur.
 
+## 🪟 Örnek: Windows 11 ve ikinci bir makine
+
+Her makine kendi adıyla, öbürüne dokunmadan **yan yana** kurulur. İlk makineniz çalışıyorsa ikincisi için 4, 5 ve 6. adımları ayrı bir ayar dosyasıyla yineleyin:
+
+```bash
+./denetle.sh --ayar win11 > ayar-windows.conf    # sonra boş satırları doldurun
+./kur.sh --ad windows                            # planı gösterir
+sudo ./kur.sh --ad windows --uygula
+sudo /usr/local/lib/tek-gpu-windows/gecis.sh denetle && echo HAZIR
+```
+
+Menüye sonunda `windows` yazan ikinci bir kısayol eklenir. Bu makinenin bütün adları `tek-gpu-windows` olur; günlüğü `/var/log/tek-gpu-windows.log`, bekçisi `tek-gpu-windows-bekci.service` içindedir.
+
+**Doğru mu?** Son komut `HAZIR` yazmalı ve menüde iki kısayol görünmeli. Aynı anda yalnız bir makine açılabilir; ikincisi açılmak istenirse geçiş başlamadan durur.
+
+Windows 11 için ayrıca:
+
+- **TPM:** Windows 11 sanal bir TPM kullanır. Klasörünü `NVRAM` satırına ekleyin ki her geçişte o da yedeklensin: `NVRAM="/yol/ornek_VARS.fd /yol/tpm2"`. Yolu `sudo find /var/lib/libvirt/swtpm -name tpm2` gösterir.
+- **Resizable BAR:** Sanal makineye başta 256 MB'lık küçük pencere verilir, çünkü en güvenlisi budur. Görüntü geldikten sonra tam boyu denemek için:
+
+  ```bash
+  sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
+  ```
+
+  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez.
+- **Kapatma:** Başlat menüsünden **Kapat**'ı seçin, "Yeniden başlat"ı değil. Süre sınırı açıkken Windows güncellemesi başlatmayın; sınır dolunca makine zorla kapatılabilir.
+
 ## 🧹 Geri alma
 
 1. Sanal makineyi kapatın ve Linux masaüstüne dönün.
@@ -328,7 +357,7 @@ Dağıtım farkları (denenmedi): betikler `libvirtd.service`, `display-manager.
    sudo ./kaldir.sh
    ```
 
-   Kurulan dosyalar silinir. Kurulumdan önce var olanlar yedekten geri konur.
+   Kurulan dosyalar silinir. Kurulumdan önce var olanlar yedekten geri konur. Ek makine için: `sudo ./kaldir.sh --ad windows`.
 3. Kartlı makinenin tanımını silin. `--keep-nvram` seçeneğini atlamayın; bu dosyayı pencereli makine de kullanır:
 
    ```bash
@@ -359,7 +388,7 @@ Günlük ve yedekler incelenebilsin diye bırakılır: `/var/log/tek-gpu.log`, `
 Betikleri değiştirirseniz:
 
 ```bash
-bash sinama/sina_gecis.sh && python3 sinama/sina_bekci.py
+bash sinama/sina_gecis.sh && python3 sinama/sina_bekci.py && bash sinama/sina_kur.sh
 ```
 
 ## 📜 Lisans ve sorumluluk
