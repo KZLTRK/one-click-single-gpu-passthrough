@@ -48,7 +48,7 @@ Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makined
 | Konu | Durum |
 |---|---|
 | Özgün düzenek, macOS Sequoia 15 ile | 10 gerçek geçiş. İlk 2 dönüşte kart geri gelmedi ve Linux kendini düzgünce yeniden başlattı. Uyku adımı eklendikten sonraki 8 dönüşün 8'i yeniden başlatmasız bitti |
-| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 38 geçiş ve 15 bekçi senaryosu geçti. **Gerçek geçişte denenmedi** |
+| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. **Gerçek geçişte denenmedi** |
 | `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. **Gerçek sisteme kurulmadı** |
 | `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı** |
 | RX 6600 dışındaki AMD kartlar | **Denenmedi** |
@@ -153,9 +153,10 @@ Sonra `ayar.conf` dosyasını açıp boş kalan satırları doldurun:
 |---|---|
 | `DOSYALAR` | Makinenin disk dosyası. Birden çoksa aralarına boşluk |
 | `NVRAM` | `virsh -c qemu:///system dumpxml --inactive ornek \| grep nvram` çıktısındaki yol |
-| `GEREKEN_MB` | Makinenin belleği (MB) + 700. Toplam belleğinize sığdığından emin olun |
+| `GEREKEN_MB` | Kartı alacak makinenin belleği (MB) + 700. Taslaktaki sayı şimdiki belleğe göredir; belleği değiştirirseniz bunu da değiştirin |
 | `SERVISLER` | Kartı kullanan arka plan hizmetleri, örneğin `lactd`. Yoksa boş bırakın |
 | `EK_AYGITLAR` | Bütünüyle verilecek USB ve ses aygıtları. Vermek istemediğinizi silin |
+| `DONUS_KOMUTU` | İsteğe bağlı: dönüş bitince yönetici olarak çalışacak kendi komutunuz. Gerekmiyorsa boş bırakın |
 
 **Doğru mu?** `GPU=` satırındaki adres, `lspci` çıktısındaki ekran kartınızın adresi olmalı (başındaki `0000:` ile). Klavye ve fareniz, `EK_AYGITLAR` ya da `USB_TEKTEK` satırındaki bir USB denetleyicisine takılı olmalı; yoksa sanal makinede klavyesiz kalırsınız.
 
@@ -172,6 +173,15 @@ virsh -c qemu:///system define gpu.xml
 
 **Doğru mu?** Üçüncü komut `gpu.xml validates` yazmalı. `virsh -c qemu:///system list --all` çıktısında hem `ornek` hem `ornek-gpu` görünmeli.
 
+**Kartlı makineniz zaten varsa** yenisini üretmeyin; aynı adla ikinci kez tanımlanamaz. `ayar.conf` içinde `MAKINE` satırına onun adını, `DOSYALAR` satırına onun disklerini yazın ve yalnız uygunluğuna bakın:
+
+```bash
+virsh -c qemu:///system dumpxml --inactive ornek-gpu > gpu.xml
+./makine_uret.py --denetle gpu.xml ayar.conf
+```
+
+`TANIM UYGUN` yazmalı. Yazmazsa farkları tek tek söyler.
+
 > [!IMPORTANT]
 > `ornek-gpu` makinesini 6. adım bitmeden başlatmayın. İki makine aynı diski kullanır ve **aynı anda açılmamalıdır**; kurulumdan sonra kanca bunu engeller.
 
@@ -182,6 +192,8 @@ virsh -c qemu:///system define gpu.xml
 ```bash
 ./kur.sh
 ```
+
+Planın üstünde `ÇAKIŞMA` yazıyorsa aynı makine için eskiden kalma bir libvirt kancanız var demektir. İkisi kartı aynı anda taşımaya kalkar; bu yüzden kurulum durur. Eski kancayı `/etc/libvirt/hooks` klasörünün **dışına** taşıyın, eski menü kısayolunuzu da kaldırın. Başka makinelere ait kancalar kalabilir.
 
 Plan içinize sindiyse:
 
@@ -264,6 +276,8 @@ Günlükteki son satır "saniyelik uyku" diyorsa bilgisayar uykudan uyanamamış
 | `IOMMU grubunda başka aygıt var` | Kart grubunu paylaşıyor | Kartı başka yuvaya takmayı ya da BIOS güncellemesini deneyin. Çözülmezse bu düzenek uygun değil |
 | `modülü çalışan çekirdek için yok` | Çekirdek güncellendi | Bilgisayarı bir kez yeniden başlatın |
 | `Aynı diski kullanan ... açık` | Pencereli makine çalışıyor | Önce onu kapatın |
+| `Başka bir sanal makine ... açık` | Kartı ya da belleği o kullanıyor olabilir | Önce onu kapatın |
+| `ÇAKIŞMA:` | Aynı makine için başka bir kanca var | 6. adımdaki açıklamaya bakın |
 | `Paket güncellemesi sürüyor` | pacman çalışıyor | Bitmesini bekleyin |
 | `diski, konuğa verilecek denetleyicide` | USB bellek ya da disk takılı | Güvenle çıkarın |
 | `Boş bellek yetersiz` | Makineye çok bellek verilmiş | Makinenin belleğini ve `GEREKEN_MB` değerini birlikte azaltın |
@@ -277,7 +291,7 @@ Günlükteki son satır "saniyelik uyku" diyorsa bilgisayar uykudan uyanamamış
 Özgün düzenekte görülenler:
 
 - **iMessage ve FaceTime oturumu kapanıyor.** macOS'ta giriş yapılıyor, birkaç saniye sonra Apple sunucusu kaydı `6001` yanıtıyla geri çeviriyor. Nedeni kanıtlanmadı, çözümü yok.
-- **Dönüşte anakart sesi bazen kayboluyor** ve yalnız HDMI sesi görünüyor. Bu depoda onarım betiği yok; bilgisayarı yeniden başlatmayı deneyin.
+- **Dönüşte anakart sesi bazen kayboluyor** ve yalnız HDMI sesi görünüyor. Bu depoda onarım betiği yok, çünkü çözüm ses yongasına göre değişiyor. Kendi betiğiniz varsa `DONUS_KOMUTU` satırına yazın; yoksa bilgisayarı yeniden başlatmayı deneyin.
 - **macOS bazen 180 Hz yerine en çok 120 Hz sunuyor.** Nedeni kanıtlanmadı.
 - **Kartın HDMI/DisplayPort sesi sanal makineye verilmiyor.** Bilerek: verilince kart dönüşte kayboluyordu. Ses için anakart sesini ya da USB kulaklık kullanın.
 - **RX 6600 dışında `YAZMAC=hayir` kalmalı.** Bu ayar kartın içinden Navi 23'e özgü adresleri okur.

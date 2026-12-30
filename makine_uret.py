@@ -4,6 +4,9 @@ Hiçbir şeyi kaydetmez ya da tanımlamaz; sonucu ekrana yazar. / Prints a GPU v
 
   virsh -c qemu:///system dumpxml --inactive MAKINE > pencereli.xml
   ./makine_uret.py pencereli.xml ayar.conf > gpu.xml
+
+Kartlı makineniz zaten varsa yalnız uygunluğuna bakar / only checks an existing GPU VM:
+  ./makine_uret.py --denetle gpu.xml ayar.conf
 """
 import re
 import shlex
@@ -28,7 +31,29 @@ def ekranla_ilgili(e):
             or e.tag == "input" and e.get("bus") == "usb")
 
 
+def denetle(kok, a):
+    """Tanımın ayar.conf ile uyuşmadığı yerler. Uyuşmazsa libvirt kartı yanlış zamanda koparabilir."""
+    sorun = []
+    if kok.findtext("name") != a.get("MAKINE"):
+        sorun.append(f"makinenin adı {kok.findtext('name')}, ayar.conf'ta MAKINE={a.get('MAKINE')}")
+    var = set()
+    for h in kok.findall("devices/hostdev[@type='pci']"):
+        s = h.find("source/address")
+        ad = "{:04x}:{:02x}:{:02x}.{:x}".format(*(int(s.get(k, "0"), 16) for k in ("domain", "bus", "slot", "function")))
+        var.add(ad)
+        if h.get("managed") != "no":
+            sorun.append(f"{ad}: managed='no' olmalı")
+    olmali = {a["GPU"], *a.get("EK_AYGITLAR", "").split()}
+    sorun += [f"{x} ayar.conf'ta var, makinede yok" for x in sorted(olmali - var)]
+    sorun += [f"{x} makinede var, ayar.conf'ta yok" for x in sorted(var - olmali)]
+    sorun += [f"{ad} 'destroy' olmalı" for ad in ("on_poweroff", "on_crash") if kok.findtext(ad) != "destroy"]
+    return sorun
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--denetle":
+        sorun = denetle(ET.parse(sys.argv[2]).getroot(), ayarlar(sys.argv[3]))
+        sys.exit("UYUŞMUYOR / MISMATCH:\n  " + "\n  ".join(sorun) if sorun else print("TANIM UYGUN / DEFINITION OK"))
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     ET.register_namespace("qemu", QEMU)

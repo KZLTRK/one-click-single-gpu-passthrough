@@ -84,7 +84,11 @@ mb=$(awk '/^MemTotal/{print int($2/1024)}' "$PROC/meminfo")
 if [ "$mb" -ge 15000 ]; then iyi "Bellek: $mb MB" "Memory: $mb MB"; else uy "Bellek $mb MB; denenen makinede 16 GB vardı" "Memory: $mb MB; the tested machine had 16 GB"; fi
 
 if [ $MOD = ayar ]; then
-    ram=$(LC_ALL=C virsh -c qemu:///system dominfo "$AD" 2>/dev/null | awk '/^Max memory/{print int($3/1024)}')
+    # Kartlı makine zaten tanımlıysa onun belleği geçerlidir / an existing GPU VM may have more memory
+    for d in "$AD-gpu" "$AD"; do
+        ram=$(LC_ALL=C virsh -c qemu:///system dominfo "$d" 2>/dev/null | awk '/^Max memory/{print int($3/1024)}')
+        [ -z "$ram" ] || break
+    done
     cat <<A
 # denetle.sh taslağı: her satırı okuyup denetleyin / draft: review every line
 MAKINE=${AD:-ornek}-gpu
@@ -103,6 +107,7 @@ GEREKEN_MB=$((${ram:-8192} + 700))
 DOSYALAR=""
 NVRAM=""
 SERVISLER=""
+DONUS_KOMUTU=""
 A
     exit $((KOTU > 0))
 fi

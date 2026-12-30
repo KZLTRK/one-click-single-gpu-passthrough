@@ -18,3 +18,4 @@ GEREKEN_MB=8892             # makinenin belleği + 700 / VM memory + 700
 DOSYALAR="/var/lib/libvirt/images/ornek.qcow2"   # geçişten önce var olması gerekenler / files that must exist
 NVRAM=/var/lib/libvirt/qemu/nvram/ornek_VARS.fd  # her geçişte yedeklenir / backed up on every switch
 SERVISLER=""                # geçişte durup dönüşte açılacak hizmetler, ör. "lactd" / services to pause
+DONUS_KOMUTU=""             # isteğe bağlı: dönüş bitince root olarak çalışacak kendi komutunuz / optional command run as root after the return

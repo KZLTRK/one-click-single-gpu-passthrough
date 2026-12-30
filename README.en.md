@@ -48,7 +48,7 @@ That nap is the key idea of this repo. Some AMD cards crash the Linux driver if 
 | Topic | Status |
 |---|---|
 | The original setup, with macOS Sequoia 15 | 10 real switches. On the first 2 returns the card did not come back and Linux rebooted itself cleanly. After the sleep step was added, 8 out of 8 returns finished without a reboot |
-| The generalised scripts in this repo | 38 switch scenarios and 15 watchdog scenarios pass on a fake system. **Not tested in a real switch** |
+| The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **Not tested in a real switch** |
 | `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. **Not installed on a real system** |
 | `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it** |
 | AMD cards other than the RX 6600 | **Untested** |
@@ -155,9 +155,10 @@ Then open `ayar.conf` and fill in the empty lines:
 |---|---|
 | `DOSYALAR` | The VM's disk file. Separate several files with spaces |
 | `NVRAM` | The path printed by `virsh -c qemu:///system dumpxml --inactive ornek \| grep nvram` |
-| `GEREKEN_MB` | The VM's memory (MB) + 700. Make sure it fits in your total memory |
+| `GEREKEN_MB` | Memory (MB) of the VM that gets the card + 700. The drafted number matches its current memory; if you change one, change the other |
 | `SERVISLER` | Background services that use the card, such as `lactd`. Leave empty if none |
 | `EK_AYGITLAR` | USB and audio devices to hand over whole. Remove any you want to keep |
+| `DONUS_KOMUTU` | Optional: your own command, run as root after the return. Leave empty if you do not need it |
 
 **Did it work?** The `GPU=` address should match your graphics card in the `lspci` output (with `0000:` in front). Your keyboard and mouse must be plugged into a USB controller listed in `EK_AYGITLAR` or `USB_TEKTEK`; otherwise you will have no keyboard in the VM.
 
@@ -174,6 +175,15 @@ virsh -c qemu:///system define gpu.xml
 
 **Did it work?** The third command should print `gpu.xml validates`. `virsh -c qemu:///system list --all` should show both `ornek` and `ornek-gpu`.
 
+**If you already have a GPU VM**, do not generate another; the same name cannot be defined twice. Put its name in the `MAKINE` line of `ayar.conf`, put its disks in `DOSYALAR`, and only check that it matches:
+
+```bash
+virsh -c qemu:///system dumpxml --inactive ornek-gpu > gpu.xml
+./makine_uret.py --denetle gpu.xml ayar.conf
+```
+
+It should print `DEFINITION OK`. If not, it lists the differences.
+
 > [!IMPORTANT]
 > Do not start `ornek-gpu` before step 6 is finished. Both VMs use the same disk and **must never run at the same time**; once installed, the hook prevents it.
 
@@ -184,6 +194,8 @@ First look at what it would do. Without options it only prints the plan:
 ```bash
 ./kur.sh
 ```
+
+If `CONFLICT` appears above the plan, you still have an older libvirt hook for the same VM. Both would try to move the card at the same time, so the installer stops. Move the old hook **out of** the `/etc/libvirt/hooks` folder and remove your old menu shortcut too. Hooks for other VMs can stay.
 
 If you are happy with the plan:
 
@@ -266,6 +278,8 @@ If the last line in the log mentions `saniyelik uyku` ("seconds of sleep"), the 
 | `Another device shares the IOMMU group` | The card shares its group | Try another slot or a BIOS update. If that does not help, this setup is not for this PC |
 | `modülü çalışan çekirdek için yok` (module missing for the running kernel) | The kernel was updated | Reboot once |
 | `Aynı diski kullanan ... açık` (the VM using the same disk is running) | The windowed VM is on | Shut it down first |
+| `Başka bir sanal makine ... açık` (another VM is running) | It may be using the card or the memory | Shut it down first |
+| `CONFLICT:` | Another hook handles the same VM | See the note in step 6 |
 | `Paket güncellemesi sürüyor` (package update in progress) | pacman is running | Wait for it to finish |
 | `diski, konuğa verilecek denetleyicide` (disk on a controller to be passed) | A USB drive is mounted | Eject it safely |
 | `Boş bellek yetersiz` (not enough free memory) | The VM has too much memory | Lower the VM's memory and `GEREKEN_MB` together |
@@ -279,7 +293,7 @@ After changing `ayar.conf`, run `sudo ./kur.sh --apply` again. If you changed th
 Seen on the original setup:
 
 - **iMessage and FaceTime sign out.** Sign-in works, then a few seconds later Apple's server rejects the registration with `6001`. The cause is unproven and there is no fix.
-- **Motherboard audio sometimes disappears after the return**, leaving only HDMI audio. This repo has no repair script for it; try a reboot.
+- **Motherboard audio sometimes disappears after the return**, leaving only HDMI audio. This repo has no repair script because the fix depends on the audio chip. If you have your own script, put it in the `DONUS_KOMUTU` line; otherwise try a reboot.
 - **macOS sometimes offers at most 120 Hz instead of 180 Hz.** The cause is unproven.
 - **The card's HDMI/DisplayPort audio is not passed to the VM.** This is deliberate: passing it made the card vanish on return. Use motherboard audio or a USB headset.
 - **Keep `YAZMAC=hayir` ("no") on anything other than an RX 6600.** This setting reads Navi 23-specific addresses inside the card.

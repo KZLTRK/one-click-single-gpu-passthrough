@@ -16,7 +16,7 @@ AYAR=${AYAR:-/etc/tek-gpu/ayar.conf}
 for v in MAKINE GPU GPU_SES KOK DAL CIP KIMLIK GEREKEN_MB BAR0_TAM; do
     [ -n "${!v:-}" ] || { echo "tek-gpu: $AYAR içinde $v boş" >&2; exit 2; }
 done
-PENCERELI=${PENCERELI:-} EK_AYGITLAR=${EK_AYGITLAR:-} DOSYALAR=${DOSYALAR:-} NVRAM=${NVRAM:-} SERVISLER=${SERVISLER:-} YAZMAC=${YAZMAC:-hayir}
+PENCERELI=${PENCERELI:-} EK_AYGITLAR=${EK_AYGITLAR:-} DOSYALAR=${DOSYALAR:-} NVRAM=${NVRAM:-} SERVISLER=${SERVISLER:-} DONUS_KOMUTU=${DONUS_KOMUTU:-} YAZMAC=${YAZMAC:-hayir}
 BAR0_KUCUK=8       # 2^n MB: 256 MB, çalıştığı bilinen ayar
 
 SYS=${SYS:-/sys}
@@ -72,6 +72,10 @@ denetle() {
     [ "$(systemctl is-system-running 2>/dev/null)" = stopping ] && { hata "Bilgisayar kapanıyor."; return 1; }
     [ -n "$PENCERELI" ] && calisiyor "$PENCERELI" && { hata "Aynı diski kullanan $PENCERELI açık. Önce onu kapatın."; return 1; }
     calisiyor "$MAKINE" && { hata "$MAKINE zaten çalışıyor."; return 1; }
+    for u in "$LIBVIRT_RUN"/*.xml; do # kartı ya da belleği kullanabilir; masaüstü kapanmadan söylenir
+        u=${u##*/}; u=${u%.xml}
+        [ "$u" != "$MAKINE" ] && calisiyor "$u" && { hata "Başka bir sanal makine ($u) açık. Önce onu kapatın."; return 1; }
+    done
     [ -e "$DURUM/alindi" ] && { hata "Önceki geçiş hâlâ geri alınmamış ($DURUM/alindi)."; return 1; }
     [ -e "$PACMAN_KILIT" ] && { hata "Paket güncellemesi sürüyor ya da kilidi kalmış; bitmeden geçilmez."; return 1; }
     # Çekirdek güncellenip yeniden başlatılmadıysa modüller bulunamaz ve kart geri alınamaz.
@@ -470,6 +474,13 @@ son_care() { # olağan yeniden başlatma çökmüş sürücüye takılırsa maki
     return 0
 }
 
+donus_komutu() { # isteğe bağlı (ayar.conf): ayrı hizmette, masaüstünü bekletmeden; hatası dönüşü etkilemez
+    [ -n "$DONUS_KOMUTU" ] || return 0
+    # shellcheck disable=SC2086
+    sureli 10 systemd-run --no-block --collect --unit=tek-gpu-donus -p RuntimeMaxSec=300 $DONUS_KOMUTU || gunluk "UYARI: DONUS_KOMUTU başlatılamadı"
+    return 0
+}
+
 surucu_yukle() {
     yaz "$PCI/devices/$GPU/d3cold_allowed" 1
     bar_geri
@@ -546,6 +557,7 @@ ver_adimlar() {
     kayit_ekle
     gunluk "dönüş bitti"
     rm -f "$DURUM/alindi" "$DURUM/vtcon" "$DURUM/servisler" "$DURUM/bar" "$DURUM/kimlik" "$DURUM/calisti" "$DURUM/dugme" "$DURUM/sure"
+    donus_komutu
     return 0
 }
 

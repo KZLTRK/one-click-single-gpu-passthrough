@@ -38,6 +38,8 @@ AYARLAR
     echo calisiyor >$K/dm
     mkdir -p $SYS/power/suspend_stats; echo 'freeze mem' >$SYS/power/state; echo 's2idle [deep]' >$SYS/power/mem_sleep; echo 0 >$SYS/power/suspend_stats/success
     [ "$BOZ" = pencereli ] && { echo 77 >$LIBVIRT_RUN/ornek.pid; mkdir $PROC/77; }
+    [ "$BOZ" = baska ] && { : >$LIBVIRT_RUN/baska.xml; echo 78 >$LIBVIRT_RUN/baska.pid; mkdir $PROC/78; }
+    [ "$BOZ" = donus_komutu ] && DONUS_KOMUTU="/bin/ornek komut"
     [ "$BOZ" = usb_disk ] && { mkdir -p $SYS/block $P/devices/0000:0c:00.3/usb/sdx; ln -s $P/devices/0000:0c:00.3/usb/sdx $SYS/block/sdx; echo '/dev/sdx1 /run/media/x ext4 rw 0 0' >$PROC/mounts; }
     [ "$BOZ" = pacman ] && : >$PACMAN_KILIT
     [ "$BOZ" = grup ] && ln -s $K/grup/1 $K/grup/1/devices/0000:99:00.0
@@ -102,7 +104,7 @@ AYARLAR
         : >$K/uyudu; wc -l <$K/uyku >$SYS/power/suspend_stats/success; echo "$4" >>$K/sureler
         [ "$BOZ" = kart_hic ] || { rm -f $K/kart_olu; canli; }; return 0; }
     journalctl() { [ "$BOZ" = surucu_coker ] && [ -e $K/yuklenirken ] && echo "kernel BUG at gmc_v10_0.c:460!"; return 0; }
-    systemd-run() { echo x >>$K/soncare; }
+    systemd-run() { case "$*" in *--unit=tek-gpu-donus*"/bin/ornek komut") [ -e $DURUM/alindi ] || echo x >>$K/donus_komutu ;; *) echo x >>$K/soncare ;; esac; }
     modinfo() { [ "$BOZ" != modinfo ]; }
     fuser() { :; }
     loginctl() { [ "$BOZ" = kalan_oturum ] && return 0; case "$*" in list-sessions*) echo "1 1000 k seat0";; *Seat*) echo seat0;; *User*) echo 1000;; esac; }
@@ -168,6 +170,7 @@ AYARLAR
         kontrol "driver_override boş" "[ -z \"\$(cat $P/devices/*/driver_override)\" ]"
         kontrol "vtcon geri" "[ \$(cat $SYS/class/vtconsole/vtcon1/bind) = 1 ]"
     fi
+    [ "$BOZ" = donus_komutu ] && kontrol "dönüş komutu bir kez, geçiş bittikten sonra" "[ \"\$(wc -l <$K/donus_komutu)\" = 1 ]"
     if [ "$BOZ" = bar_donus ]; then kontrol "BAR dönmediği günlükte" "grep -q 'BAR0 eski boyutuna dönmedi' $GUNLUK"
     else
         kontrol "BAR'lar tam boyutta" "[ \"\$(bar_mb 0) \$(bar_mb 2)\" = '8192 256' ]"
@@ -190,6 +193,8 @@ kos "çöktü: onay yok" coktu 0 "" 256 kucuk yok
 kos "IOMMU grubunda yabancı aygıt var" grup 1
 kos "bağlı USB diski var" usb_disk 1
 kos "pencereli konuk açık" pencereli 1
+kos "başka bir sanal makine açık" baska 1
+kos "dönüşte isteğe bağlı komut çalışıyor" donus_komutu 0
 kos "pacman çalışıyor" pacman 1
 kos "çekirdek modülleri yok" modinfo 1
 kos "görüntü yöneticisi durmuyor" dm 1

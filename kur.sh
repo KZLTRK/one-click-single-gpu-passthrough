@@ -26,8 +26,14 @@ KULLANICI=${SUDO_USER:-}
 if [ -n "$UYGULA" ]; then
     [ -n "$HEDEF" ] || [ "$(id -u)" = 0 ] || { m "Yönetici izni gerekir: sudo ./kur.sh --uygula" "Needs root: sudo ./kur.sh --uygula"; exit 1; }
     [ "$KULLANICI" != root ] || { m "Root oturumundan değil, kendi kullanıcınızdan sudo ile çalıştırın." "Run this with sudo from your own user, not from a root shell."; exit 1; }
-    mkdir -p "$HEDEF$Y/yedek"; touch "$HEDEF$Y/liste"
 fi
+# Aynı makine için başka bir kanca varsa iki düzenek kartı aynı anda taşımaya kalkar.
+for f in "$HEDEF"/etc/libvirt/hooks/qemu "$HEDEF"/etc/libvirt/hooks/qemu.d/*; do
+    [ -f "$f" ] && [ "${f##*/}" != tek-gpu ] && grep -v '^ *#' "$f" | grep -qwF -- "$MAKINE" || continue
+    m "ÇAKIŞMA: $f zaten $MAKINE için çalışıyor. Yedekleyip hooks klasörünün dışına taşıyın." "CONFLICT: $f already handles $MAKINE. Back it up and move it out of the hooks folder."
+    [ -z "$UYGULA" ] || exit 1
+done
+[ -z "$UYGULA" ] || { mkdir -p "$HEDEF$Y/yedek"; touch "$HEDEF$Y/liste"; }
 kural=$(mktemp); trap 'rm -f -- "$kural"' EXIT
 sed "s/@KULLANICI@/$KULLANICI/" "$B/dosyalar/61-tek-gpu.rules" >"$kural"
 
