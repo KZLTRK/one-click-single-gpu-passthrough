@@ -1,4 +1,4 @@
-# Tek Tıkla Tek Ekran Kartı Geçişi
+# Tek Ekran Kartını Windows veya macOS Sanal Makinesine Verin, Yeniden Başlatmadan Linux'a Dönün
 
 **Türkçe** · [English](README.en.md)
 
