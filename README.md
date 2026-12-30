@@ -1,0 +1,351 @@
+# Tek Tıkla Tek Ekran Kartı Geçişi
+
+**Türkçe** · [English](README.en.md)
+
+Bilgisayarınızda **tek** ekran kartı var ve onu hem Linux hem de bir sanal makine istiyor. Bu depo, ikisini kavga ettirmeden kartı sırayla kullandırır: menüden bir tık, kart sanal makinede. Sanal makineyi kapatın, kart yine Linux'ta. Bilgisayarı yeniden başlatmak yok, tornavida hiç yok.
+
+![Gidiş ve dönüş şeması: Linux masaüstü kapanır, kart sanal makineye geçer; sanal makine kapanınca bilgisayar 8 saniye uyur, kart temizlenir ve Linux masaüstü geri gelir](gorsel/sema.svg)
+
+> [!WARNING]
+> Bu düzenek **yalnızca bir bilgisayarda** denendi (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). Depodaki betikler, o bilgisayarda çalışan düzeneğin genelleştirilmiş kopyasıdır. **Kopyanın kendisi gerçek bir geçişte henüz denenmedi**; yalnız sahte sistemde sınandı. Ayrıntı: [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
+
+## 📚 İçindekiler
+
+1. [Bu tam olarak ne yapıyor?](#-bu-tam-olarak-ne-yapıyor)
+2. [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
+3. [Beş dakikalık sözlük](#-beş-dakikalık-sözlük)
+4. [Neler gerekiyor?](#-neler-gerekiyor)
+5. [Adım adım kurulum](#-adım-adım-kurulum)
+6. [Günlük kullanım](#-günlük-kullanım)
+7. [Siyah ekrandan kurtarma](#-siyah-ekrandan-kurtarma)
+8. [Sık hatalar ve çözümleri](#-sık-hatalar-ve-çözümleri)
+9. [Bilinen sorunlar](#-bilinen-sorunlar)
+10. [Örnek: macOS](#-örnek-macos)
+11. [Geri alma](#-geri-alma)
+12. [Hangi dosya ne işe yarıyor?](#-hangi-dosya-ne-işe-yarıyor)
+13. [Lisans ve sorumluluk](#-lisans-ve-sorumluluk)
+
+## 🎯 Bu tam olarak ne yapıyor?
+
+Ekran kartını evdeki tek uzaktan kumanda gibi düşünün. Aynı anda iki kişide olamaz ve asıl iş, onu olaysız geri alabilmektir.
+
+**Gidiş**
+
+1. Menüdeki kısayola tıklarsınız; sizi uyarır.
+2. Linux masaüstü kapanır, kart Linux sürücüsünden ayrılır.
+3. Sanal makine gerçek ekran kartıyla açılır. Monitörünüzde artık o vardır.
+
+**Dönüş**
+
+1. Sanal makineyi kendi menüsünden kapatırsınız.
+2. Bilgisayar yaklaşık 8 saniye uyur ve kendi kendine uyanır. Bozulmadı, şekerleme yapıyor: bu sırada kartın elektriği kesilir ve önceki sistemden kalan izler silinir.
+3. Linux giriş ekranı gelir.
+
+Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makineden sonra temizlenmeden Linux'a verilince sürücüyü çökertir. Denediğimiz kartta öteki sıfırlama yolları işe yaramadı, uyku yaradı.
+
+## 🔬 Ne denendi, ne denenmedi
+
+| Konu | Durum |
+|---|---|
+| Özgün düzenek, macOS Sequoia 15 ile | 10 gerçek geçiş. İlk 2 dönüşte kart geri gelmedi ve Linux kendini düzgünce yeniden başlattı. Uyku adımı eklendikten sonraki 8 dönüşün 8'i yeniden başlatmasız bitti |
+| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 38 geçiş ve 15 bekçi senaryosu geçti. **Gerçek geçişte denenmedi** |
+| `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. **Gerçek sisteme kurulmadı** |
+| `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı** |
+| RX 6600 dışındaki AMD kartlar | **Denenmedi** |
+| NVIDIA ve Intel ekran kartları | **Desteklenmiyor, denenmedi**; betikler `amdgpu` sürücüsüne göre yazıldı |
+| Intel işlemciler | **Denenmedi** |
+| CachyOS dışındaki dağıtımlar | **Denenmedi** |
+
+Denenen bilgisayar:
+
+| Parça | Model |
+|---|---|
+| İşlemci | AMD Ryzen 3 3300X |
+| Ekran kartı | AMD Radeon RX 6600 (Navi 23, `1002:73ff`) |
+| Anakart | A520M-A PRO |
+| Bellek | 16 GB |
+| Sistem | CachyOS (Arch tabanlı), KDE Plasma |
+
+## 📖 Beş dakikalık sözlük
+
+| Terim | Kısaca |
+|---|---|
+| **Sanal makine** (konuk) | Bilgisayarın içinde çalışan ikinci bilgisayar |
+| **GPU passthrough** | Gerçek ekran kartını sanal makineye vermek. "Single GPU" olanı, eldeki tek kartı vermek |
+| **libvirt, QEMU, `virsh`** | Sanal makineyi yöneten, çalıştıran ve komutla denetleyen araçlar |
+| **PCI adresi** | Kartın anakarttaki kapı numarası, örneğin `0000:0a:00.0` |
+| **IOMMU grubu** | Birlikte verilmesi gereken aygıtlar. Kapı komşuları gibidir: birini taşırsanız öbürleri de gelir |
+| **vfio-pci** | Aygıtı Linux'tan alıp sanal makineye hazırlayan sürücü |
+| **BAR / Resizable BAR** | İşlemcinin kart belleğine baktığı pencere. Betik geçişte küçültür, dönüşte büyütür |
+| **S3 / derin uyku** | Yalnız belleğin elektrik aldığı uyku. Dönüşte kartı temizleyen şey budur |
+| **Kanca** (hook) | libvirt'in makine açılırken ve kapanırken çalıştırdığı betik |
+
+## 🧰 Neler gerekiyor?
+
+- Sanallaştırması ve IOMMU'su BIOS'ta açık bir bilgisayar
+- `amdgpu` sürücüsüyle çalışan bir AMD ekran kartı
+- Çalışan S3 uykusu ve saatle uyanma
+- libvirt, QEMU, Python 3, `rtcwake`, `fuser`; pencereler için `kdialog` ya da `zenity`
+- **Pencerede sorunsuz açılan** bir sanal makine
+- Şiddetle önerilir: başka bir bilgisayar ya da telefondan SSH erişimi. Ekran siyahken en iyi arkadaşınız odur
+
+Arch ve CachyOS'ta paketler:
+
+```bash
+sudo pacman -S --needed libvirt qemu-desktop edk2-ovmf virt-manager dnsmasq psmisc
+sudo systemctl enable --now libvirtd.service
+sudo usermod -aG libvirt "$USER"    # sonra oturumu kapatıp açın
+```
+
+## 🪜 Adım adım kurulum
+
+Sıra önemli. Her adımın sonunda bir **Doğru mu?** denetimi var; o tamam olmadan sonrakine geçmeyin.
+
+### Adım 1: Bilgisayar uygun mu?
+
+```bash
+git clone <bu deponun adresi>
+cd one-click-single-gpu-passthrough
+./denetle.sh
+```
+
+Bu betik yalnızca okur, hiçbir şeyi değiştirmez.
+
+**Doğru mu?** Son satır "engel yok" demeli. `[X]` satırı varsa yanında ne yapılacağı yazar.
+
+### Adım 2: Uyuyup kendi uyanıyor mu?
+
+Dönüş buna dayanıyor; o yüzden en başta deneyin. Açık işlerinizi kaydedin, sonra:
+
+```bash
+sudo rtcwake -m mem -s 20
+```
+
+Tuşlara ve fareye dokunmadan bekleyin.
+
+**Doğru mu?** Bilgisayar uyumalı ve yaklaşık 20 saniye sonra **kendiliğinden** uyanmalı. Uyanmazsa ya da görüntü gelmezse devam etmeyin; önce BIOS'taki S3 ve RTC ile uyanma ayarlarını düzeltin.
+
+### Adım 3: Sanal makineyi pencerede kurun
+
+`virt-manager` ile UEFI (OVMF) ve Q35 kullanan bir makine kurun. Bu örnekte adı `ornek`. İşletim sistemini de içine kurun ve bir kez düzgünce kapatın.
+
+**Doğru mu?** Makine pencerede açılıyor, internete çıkıyor ve kendi menüsünden kapanıyor olmalı. Aşağıdaki komut da `shut off` (kapalı) göstermeli:
+
+```bash
+virsh -c qemu:///system domstate ornek
+```
+
+### Adım 4: Adresleri bulun
+
+```bash
+./denetle.sh --ayar ornek > ayar.conf
+```
+
+Betik PCI adreslerini sizin yerinize bulur. Göz ucuyla karşılaştırmak için:
+
+```bash
+lspci -nn | grep -Ei 'vga|audio|usb'
+```
+
+Sonra `ayar.conf` dosyasını açıp boş kalan satırları doldurun:
+
+| Satır | Ne yazılacak? |
+|---|---|
+| `DOSYALAR` | Makinenin disk dosyası. Birden çoksa aralarına boşluk |
+| `NVRAM` | `virsh -c qemu:///system dumpxml --inactive ornek \| grep nvram` çıktısındaki yol |
+| `GEREKEN_MB` | Makinenin belleği (MB) + 700. Toplam belleğinize sığdığından emin olun |
+| `SERVISLER` | Kartı kullanan arka plan hizmetleri, örneğin `lactd`. Yoksa boş bırakın |
+| `EK_AYGITLAR` | Bütünüyle verilecek USB ve ses aygıtları. Vermek istemediğinizi silin |
+
+**Doğru mu?** `GPU=` satırındaki adres, `lspci` çıktısındaki ekran kartınızın adresi olmalı (başındaki `0000:` ile). Klavye ve fareniz, `EK_AYGITLAR` ya da `USB_TEKTEK` satırındaki bir USB denetleyicisine takılı olmalı; yoksa sanal makinede klavyesiz kalırsınız.
+
+### Adım 5: Kartlı makineyi üretin
+
+Pencereli makinenin tanımından, aynı diski kullanan ikinci bir tanım çıkarıyoruz:
+
+```bash
+virsh -c qemu:///system dumpxml --inactive ornek > pencereli.xml
+./makine_uret.py pencereli.xml ayar.conf > gpu.xml
+virt-xml-validate gpu.xml domain
+virsh -c qemu:///system define gpu.xml
+```
+
+**Doğru mu?** Üçüncü komut `gpu.xml validates` yazmalı. `virsh -c qemu:///system list --all` çıktısında hem `ornek` hem `ornek-gpu` görünmeli.
+
+> [!IMPORTANT]
+> `ornek-gpu` makinesini 6. adım bitmeden başlatmayın. İki makine aynı diski kullanır ve **aynı anda açılmamalıdır**; kurulumdan sonra kanca bunu engeller.
+
+### Adım 6: Kurun
+
+Önce ne yapacağına bakın. Seçeneksiz çalışınca yalnız planı gösterir:
+
+```bash
+./kur.sh
+```
+
+Plan içinize sindiyse:
+
+```bash
+sudo ./kur.sh --uygula
+sudo /usr/local/lib/tek-gpu/gecis.sh denetle && echo HAZIR
+```
+
+Kurulum, üzerine yazacağı dosyaları önce `/var/lib/tek-gpu-kurulum/yedek` içine kopyalar.
+
+**Doğru mu?** Son komut `HAZIR` yazmalı. Yazmazsa nedenini söyler.
+
+> [!NOTE]
+> Kurulum, sizin kullanıcınıza yalnız `tek-gpu.service` birimini **şifresiz başlatma** izni verir. İstemiyorsanız `/etc/polkit-1/rules.d/61-tek-gpu.rules` dosyasını silin; geçişte şifre sorulur.
+
+### Adım 7: İlk geçiş
+
+> [!WARNING]
+> Geçişte bu bilgisayardaki **bütün masaüstü oturumları kapanır**. Kaydedilmemiş işler kaybolur. Önce her şeyi kaydedin ve kapatın.
+
+1. [Siyah ekrandan kurtarma](#-siyah-ekrandan-kurtarma) bölümünü telefonunuzda açın.
+2. Uygulama menüsünden **Sanal Makineye Geç (ekran kartıyla)** girişine tıklayıp onaylayın.
+3. Ekran bir süre kararır, ardından sanal makine görünür.
+4. Görüntü geldiyse **15 dakika dolmadan** sanal makineyi kendi menüsünden kapatın.
+
+Bu 15 dakika deneme sınırıdır. Görüntü hiç gelmezse makine kendiliğinden kapatılır ve Linux geri döner. İlk başarılı kapatmadan sonra sınır kalkar.
+
+**Doğru mu?** Linux giriş ekranı geri gelmeli ve şu komut `dönüş bitti` satırını göstermeli:
+
+```bash
+grep 'dönüş bitti' /var/log/tek-gpu.log
+```
+
+## 🎮 Günlük kullanım
+
+| İstediğiniz | Yapacağınız |
+|---|---|
+| Sanal makineye geçmek | Menüde **Sanal Makineye Geç (ekran kartıyla)** |
+| Linux'a dönmek | Sanal makineyi kendi menüsünden kapatmak |
+| Makine dondu | Kasanın güç düğmesine 10 saniye içinde 3 kısa basış |
+| 15 dakikalık sınırı geri açmak | `sudo /usr/local/lib/tek-gpu/gecis.sh sure ac` |
+| Ne olduğunu görmek | `less /var/log/tek-gpu.log` |
+
+Dönüşte bilgisayar uyurken klavyeye basmayın. Kahve tazelemek için kısa, meraktan tuşa basmak için uzun bir süre.
+
+## 🆘 Siyah ekrandan kurtarma
+
+Bu bölümü ilk geçişten **önce** okuyun. Adımları sırayla uygulayın; bir adım işe yararsa durun.
+
+1. **Bekleyin.** Süre sınırı açıksa sanal makine 15 dakika sonunda kapatılır. Kapanmazsa 90 saniye sonra zorlanır.
+2. **Güç düğmesine bir kez kısa basın.** Sanal makineye kapanma isteği gider. Bazı sistemler bunu yok sayar ya da uyku sayar.
+3. **Güç düğmesine 10 saniye içinde 3 kez kısa basın.** Sanal makine zorla kapatılır ve dönüş başlar. Sanal makinedeki kaydedilmemiş işler kaybolur.
+4. **6 dakika bekleyin.** Dönüş tamamlanmazsa ya da masaüstü açılmazsa bekçi Linux'u yeniden başlatır.
+5. **SSH erişiminiz varsa** başka bir aygıttan bağlanın:
+
+   ```bash
+   virsh -c qemu:///system destroy ornek-gpu    # makineyi zorla kapatır
+   tail -n 40 /var/log/tek-gpu.log              # ne olduğunu gösterir
+   sudo systemctl reboot                        # masaüstü yine de gelmezse
+   ```
+
+6. **Son çare:** güç düğmesini bilgisayar kapanana kadar basılı tutun, sonra açın. Bu, elektriği kesmekle aynıdır; o anda yazılan dosyalar zarar görebilir.
+
+Yeniden başlatınca Linux olağan biçimde açılır: kurulum açılışta hiçbir şey başlatmaz ve kart Linux'ta kalır.
+
+Ardından nedeni bulmak için:
+
+```bash
+grep HATA /var/log/tek-gpu.log
+journalctl -b -1 -u tek-gpu-bekci.service    # yeniden başlatma olduysa bir önceki açılış
+```
+
+Günlükteki son satır "saniyelik uyku" diyorsa bilgisayar uykudan uyanamamıştır; 2. adıma dönün.
+
+## 🔧 Sık hatalar ve çözümleri
+
+| Gördüğünüz | Nedeni | Çözüm |
+|---|---|---|
+| `Donanım sanallaştırması kapalı` ya da `IOMMU kapalı` | BIOS ayarı | SVM ve IOMMU'yu (Intel'de VT-x ve VT-d) açın |
+| `IOMMU grubunda başka aygıt var` | Kart grubunu paylaşıyor | Kartı başka yuvaya takmayı ya da BIOS güncellemesini deneyin. Çözülmezse bu düzenek uygun değil |
+| `modülü çalışan çekirdek için yok` | Çekirdek güncellendi | Bilgisayarı bir kez yeniden başlatın |
+| `Aynı diski kullanan ... açık` | Pencereli makine çalışıyor | Önce onu kapatın |
+| `Paket güncellemesi sürüyor` | pacman çalışıyor | Bitmesini bekleyin |
+| `diski, konuğa verilecek denetleyicide` | USB bellek ya da disk takılı | Güvenle çıkarın |
+| `Boş bellek yetersiz` | Makineye çok bellek verilmiş | Makinenin belleğini ve `GEREKEN_MB` değerini birlikte azaltın |
+| `BAR2 küçültülemedi` | Kart ya da BIOS izin vermiyor | BIOS'ta Resizable BAR ayarını değiştirip yeniden deneyin |
+| Görüntü var, klavye yok | Klavye verilmeyen bir USB kapısında | Başka kapıya takın ya da `ayar.conf` dosyasını düzeltip yeniden kurun |
+
+`ayar.conf` değiştiyse `sudo ./kur.sh --uygula` komutunu yeniden çalıştırın. USB ya da ses aygıtı değiştiyse 5. adımı da yineleyin.
+
+## 🐛 Bilinen sorunlar
+
+Özgün düzenekte görülenler:
+
+- **iMessage ve FaceTime oturumu kapanıyor.** macOS'ta giriş yapılıyor, birkaç saniye sonra Apple sunucusu kaydı `6001` yanıtıyla geri çeviriyor. Nedeni kanıtlanmadı, çözümü yok.
+- **Dönüşte anakart sesi bazen kayboluyor** ve yalnız HDMI sesi görünüyor. Bu depoda onarım betiği yok; bilgisayarı yeniden başlatmayı deneyin.
+- **macOS bazen 180 Hz yerine en çok 120 Hz sunuyor.** Nedeni kanıtlanmadı.
+- **Kartın HDMI/DisplayPort sesi sanal makineye verilmiyor.** Bilerek: verilince kart dönüşte kayboluyordu. Ses için anakart sesini ya da USB kulaklık kullanın.
+- **RX 6600 dışında `YAZMAC=hayir` kalmalı.** Bu ayar kartın içinden Navi 23'e özgü adresleri okur.
+
+Dağıtım farkları (denenmedi): betikler `libvirtd.service`, `display-manager.service` ve systemd bekler. Güncelleme denetimi yalnız pacman'i tanır.
+
+## 🍏 Örnek: macOS
+
+Özgün düzenek macOS Sequoia 15 ile kullanıldı. Bu depo macOS kurmayı anlatmaz; içinde macOS, OpenCore, disk kalıbı, seri numarası ya da Apple'a ait bir anahtar **yoktur**. Kurulum için:
+
+- [Dortania OpenCore Kurulum Rehberi](https://dortania.github.io/OpenCore-Install-Guide/)
+- [OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) ve [WhateverGreen](https://github.com/acidanthera/WhateverGreen)
+
+Özgün düzenekte işe yarayan ayrıntılar:
+
+- Pencereli ve kartlı makine için **ayrı OpenCore kalıpları** kullanıldı. Bu durumda `gpu.xml` içindeki OpenCore disk yolunu elle değiştirin.
+- Kartlı kalıpta WhateverGreen vardı; `ResizeAppleGpuBars` değeri `0` idi.
+- macOS kendiliğinden uyumamalı: Sistem Ayarları'nda otomatik uykuyu kapatın.
+- macOS'ta güç düğmesine bir kısa basış uyku sayılabilir. Güvenilir yol Apple menüsünden **Sistemi Kapat**, acil durumda üç basıştır.
+
+> [!CAUTION]
+> Apple'ın macOS lisansı, macOS'un Apple markalı olmayan bilgisayarlarda kullanılmasına **izin vermez**. Bu örneği uygulamak sizin kararınız ve sizin sorumluluğunuzdur.
+
+## 🧹 Geri alma
+
+1. Sanal makineyi kapatın ve Linux masaüstüne dönün.
+2. Kurulumu kaldırın:
+
+   ```bash
+   sudo ./kaldir.sh
+   ```
+
+   Kurulan dosyalar silinir. Kurulumdan önce var olanlar yedekten geri konur.
+3. Kartlı makinenin tanımını silin. `--keep-nvram` seçeneğini atlamayın; bu dosyayı pencereli makine de kullanır:
+
+   ```bash
+   virsh -c qemu:///system undefine ornek-gpu --keep-nvram
+   ```
+
+**Doğru mu?** `ls /usr/local/lib/tek-gpu` komutu "böyle bir dosya yok" demeli. Pencereli makineniz ve diski yerinde durur.
+
+Günlük ve yedekler incelenebilsin diye bırakılır: `/var/log/tek-gpu.log`, `/var/lib/tek-gpu`, `/var/lib/tek-gpu-kurulum`.
+
+## 📂 Hangi dosya ne işe yarıyor?
+
+| Dosya | Görevi |
+|---|---|
+| `denetle.sh` | Bilgisayarın uygunluğuna bakar, `ayar.conf` taslağı üretir. Yalnız okur |
+| `ayar.conf.ornek` | Açıklamalı örnek ayar |
+| `makine_uret.py` | Pencereli makineden kartlı makinenin tanımını üretir |
+| `kur.sh`, `kaldir.sh` | Plan gösterme, yedekli kurulum ve geri alma |
+| `dosyalar/gecis.sh` | Asıl iş: kartı götürür ve getirir |
+| `dosyalar/bekci.py` | Güç düğmesini, süre sınırını ve dönüşü izler |
+| `dosyalar/usb_aktar.py` | Paylaşılan USB denetleyicisindeki aygıtları tek tek aktarır |
+| `dosyalar/kart_yazmac.py` | Kart temiz mi diye bakar (yalnız Navi 23, yalnız okur) |
+| `dosyalar/kanca.sh` | libvirt kancası; açılış ve kapanışta `gecis.sh` betiğini çağırır |
+| `dosyalar/son-care.sh`, `kapanis-sonu.sh` | Sürücü çökerse yeniden başlatmanın takılmasını önler |
+| `dosyalar/tek-gpu*` ve `61-tek-gpu.rules` | Menü kısayolu, systemd birimleri ve başlatma izni |
+| `sinama/` | Sahte sistemde çalışan sınamalar; gerçek karta dokunmaz |
+
+Betikleri değiştirirseniz:
+
+```bash
+bash sinama/sina_gecis.sh && python3 sinama/sina_bekci.py
+```
+
+## 📜 Lisans ve sorumluluk
+
+Kod [MIT lisansıyla](LICENSE) paylaşılır. Başkasından alınan bilgiler ve bağlantılar: [KAYNAKLAR.md](KAYNAKLAR.md).
+
+Hiçbir garanti verilmez. Bu düzenek ekran sürücüsünü, oturumları ve uykuyu yönetir; veri kaybı ve siyah ekran olasıdır. **Kullanmadan önce yedek alın; sonuçların sorumluluğu size aittir.** Bu proje Apple, AMD ya da başka bir şirketle bağlantılı değildir; adı geçen markalar sahiplerinindir.

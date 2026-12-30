@@ -1,0 +1,7 @@
+[Unit]
+Description=Ekran kartını sanal makineye verip onu başlat
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tek-gpu/gecis.sh baslat
+TimeoutStartSec=600

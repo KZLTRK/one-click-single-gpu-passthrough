@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sanal Makineye Geç (ekran kartıyla)
+Name[en]=Switch to VM (with GPU)
+Comment=Linux masaüstünü kapatıp ekran kartını sanal makineye verir
+Comment[en]=Closes the Linux desktop and hands the GPU to the VM
+Exec=/usr/local/lib/tek-gpu/tek-gpu.sh
+Icon=computer
+Terminal=false
+Categories=System;

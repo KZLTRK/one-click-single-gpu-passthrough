@@ -1,0 +1,6 @@
+[Unit]
+Description=Yonga setine bağlı USB aygıtlarını konuğa aktar (sonradan takılanlar dahil)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/local/lib/tek-gpu/usb_aktar.py

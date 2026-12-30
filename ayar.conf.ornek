@@ -1,0 +1,20 @@
+# ÖRNEK ADRESLERİ KULLANMAYIN: kendinizinkini  ./denetle.sh --ayar MAKINE > ayar.conf  bulur.
+# DO NOT use these example addresses: generate yours with  ./denetle.sh --ayar VMNAME > ayar.conf
+# Biçim / format: AD=değer; boşluklu değer çift tırnak içinde / quote values that contain spaces.
+
+MAKINE=ornek-gpu            # kartı alacak libvirt makinesi / the VM that receives the GPU
+PENCERELI=ornek             # aynı diski kullanan pencereli makine, yoksa boş / windowed VM on the same disk
+GPU=0000:0a:00.0            # ekran kartı / graphics card
+GPU_SES=0000:0a:00.1        # kartın HDMI sesi; konuğa VERİLMEZ / its HDMI audio; never passed
+KOK=0000:00:01.1            # anakart yuvası / root port
+DAL=0000:08:00.0            # kart içi köprünün üst ucu / on-card bridge, upstream end
+CIP=0000:09:00.0            # kart içi köprünün çip ucu / on-card bridge, chip end
+KIMLIK=0210ff73             # kart yapılandırmasının ilk 4 baytı / first 4 config bytes
+YAZMAC=evet                 # yalnız Navi 23 için "evet", öbürlerinde "hayir" / "evet" (yes) only for Navi 23
+BAR0_TAM=13                 # Linux'taki BAR0 boyutu: 2^13 MB = 8 GB / BAR0 size under Linux
+EK_AYGITLAR="0000:0c:00.3 0000:0c:00.4"          # bütünüyle verilecekler (USB, ses) / extra whole devices
+USB_TEKTEK=0000:02:00.0     # aygıtları tek tek aktarılacak USB denetleyicisi / USB controller passed device by device
+GEREKEN_MB=8892             # makinenin belleği + 700 / VM memory + 700
+DOSYALAR="/var/lib/libvirt/images/ornek.qcow2"   # geçişten önce var olması gerekenler / files that must exist
+NVRAM=/var/lib/libvirt/qemu/nvram/ornek_VARS.fd  # her geçişte yedeklenir / backed up on every switch
+SERVISLER=""                # geçişte durup dönüşte açılacak hizmetler, ör. "lactd" / services to pause

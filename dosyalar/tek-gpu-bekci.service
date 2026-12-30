@@ -1,0 +1,6 @@
+[Unit]
+Description=Kart konuktayken masaüstünü geri getirme bekçisi
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/systemd-inhibit --what=handle-power-key:sleep:idle --who=tek-gpu --why=Kart-konukta --mode=block /usr/bin/python3 -I /usr/local/lib/tek-gpu/bekci.py
