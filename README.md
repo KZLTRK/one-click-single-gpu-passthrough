@@ -7,7 +7,7 @@ Bilgisayarınızda **tek** ekran kartı var ve onu hem Linux hem de bir sanal ma
 ![Gidiş ve dönüş şeması: Linux masaüstü kapanır, kart sanal makineye geçer; sanal makine kapanınca bilgisayar 8 saniye uyur, kart temizlenir ve Linux masaüstü geri gelir](gorsel/sema.svg)
 
 > [!WARNING]
-> Bu düzenek **yalnızca bir bilgisayarda** denendi (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). Depodaki betikler, o bilgisayarda çalışan düzeneğin genelleştirilmiş kopyasıdır. Kopyanın kendisiyle aynı bilgisayarda **yalnızca bir gerçek gidiş dönüş** yapıldı ve sorunsuz bitti; başka donanımda hiç denenmedi. Ayrıntı: [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
+> Bu düzenek **yalnızca bir bilgisayarda** denendi (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). Depodaki betikler, o bilgisayarda çalışan düzeneğin genelleştirilmiş kopyasıdır. Kopyanın kendisiyle aynı bilgisayarda **iki gerçek gidiş dönüş** yapıldı (biri macOS, biri Windows 11) ve ikisi de yeniden başlatmasız bitti; başka donanımda hiç denenmedi. Ayrıntı: [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
 
 ## 📚 İçindekiler
 
@@ -49,10 +49,12 @@ Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makined
 | Konu | Durum |
 |---|---|
 | Özgün düzenek, macOS Sequoia 15 ile | 10 gerçek geçiş. İlk 2 dönüşte kart geri gelmedi ve Linux kendini düzgünce yeniden başlattı. Uyku adımı eklendikten sonraki 8 dönüşün 8'i yeniden başlatmasız bitti |
-| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. macOS Sequoia 15 ile **1 gerçek gidiş dönüş** yapıldı: yeniden başlatma olmadı, sanal makine kapandıktan yaklaşık 17 saniye sonra masaüstü geldi. Bekçinin kurtarma yolları gerçek bir arızada **denenmedi** |
-| `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. `kur.sh` bir gerçek sisteme kuruldu; `kaldir.sh` **gerçek sistemde çalıştırılmadı** |
-| `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı**; gerçek deneme, önceden var olan kartlı bir makineyle yapıldı |
-| Bu depoyla Windows 11 | Aynı bilgisayara ikinci makine olarak kuruldu. **Gerçek geçişte henüz denenmedi** |
+| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. Aynı bilgisayarda **2 gerçek gidiş dönüş** yapıldı, ayrıntısı alttaki iki satırda. Bekçinin kurtarma yolları gerçek bir arızada **denenmedi** |
+| Bu depoyla macOS Sequoia 15 | **Denendi: 1 gerçek gidiş dönüş.** Yeniden başlatma olmadı, sanal makine kapandıktan yaklaşık 17 saniye sonra masaüstü geldi. O denemeden sonra geçiş betiğinde yalnız NVRAM yedekleme adımı değişti; yeni hâli Windows geçişinde çalıştı |
+| Bu depoyla Windows 11 | **Denendi: 1 gerçek gidiş dönüş**, ikinci makine olarak yan yana kurulumla. Yeniden başlatma olmadı, yaklaşık 19 saniyede masaüstü geldi, günlükte ekran kartı hatası yok |
+| Windows içinde Resizable BAR | Windows geçişinde sanal makineye 8 GB'lık tam pencere verildi. Windows'un bunu gerçekten kullandığı **doğrulanmadı** |
+| `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. `kur.sh` bir gerçek sisteme, iki makine için yan yana kuruldu; `kaldir.sh` **gerçek sistemde çalıştırılmadı** |
+| `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı**; gerçek denemeler, önceden var olan kartlı makinelerle yapıldı |
 | RX 6600 dışındaki AMD kartlar | **Denenmedi** |
 | NVIDIA ve Intel ekran kartları | **Desteklenmiyor, denenmedi**; betikler `amdgpu` sürücüsüne göre yazıldı |
 | Intel işlemciler | **Denenmedi** |
@@ -106,7 +108,7 @@ Sıra önemli. Her adımın sonunda bir **Doğru mu?** denetimi var; o tamam olm
 ### Adım 1: Bilgisayar uygun mu?
 
 ```bash
-git clone <bu deponun adresi>
+git clone https://github.com/KZLTRK/one-click-single-gpu-passthrough.git
 cd one-click-single-gpu-passthrough
 ./denetle.sh
 ```
@@ -240,7 +242,7 @@ grep 'dönüş bitti' /var/log/tek-gpu.log
 | Ne olduğunu görmek | `less /var/log/tek-gpu.log` |
 
 > [!NOTE]
-> Dönüşte ekranın kararması ve bilgisayarın kapanmış gibi görünmesi **normaldir**: bilgisayar birkaç saniye uyur, yeniden başlamaz. Denenen bilgisayarda masaüstü yaklaşık 17 saniyede geldi. Karşınıza yeni bir oturum çıkar; geçişten önce açık olan uygulamalar kapanmıştır. Yeniden başlatma olup olmadığını `uptime -s` ile görebilirsiniz; bilgisayarın açılış saatini yazar.
+> Dönüşte ekranın kararması ve bilgisayarın kapanmış gibi görünmesi **normaldir**: bilgisayar birkaç saniye uyur, yeniden başlamaz. Denenen bilgisayarda masaüstü macOS'tan yaklaşık 17, Windows'tan yaklaşık 19 saniyede geldi. Karşınıza yeni bir oturum çıkar; geçişten önce açık olan uygulamalar kapanmıştır. Yeniden başlatma olup olmadığını `uptime -s` ile görebilirsiniz; bilgisayarın açılış saatini yazar.
 
 Dönüşte bilgisayar uyurken klavyeye basmayın. Kahve tazelemek için kısa, meraktan tuşa basmak için uzun bir süre.
 
@@ -345,7 +347,7 @@ Windows 11 için ayrıca:
   sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
   ```
 
-  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez.
+  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez. Tam pencereyle bir gerçek gidiş dönüş yapıldı; Windows'un onu kullandığı doğrulanmadı, ekran kartı yazılımınızın Resizable BAR satırından kendiniz bakın.
 - **Kapatma:** Başlat menüsünden **Kapat**'ı seçin, "Yeniden başlat"ı değil. Süre sınırı açıkken Windows güncellemesi başlatmayın; sınır dolunca makine zorla kapatılabilir.
 
 ## 🧹 Geri alma

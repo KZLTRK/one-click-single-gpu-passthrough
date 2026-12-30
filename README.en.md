@@ -7,7 +7,7 @@ You have **one** graphics card, and both Linux and a virtual machine want it. Th
 ![Round-trip diagram: the Linux desktop closes and the card moves to the VM; when the VM shuts down the PC sleeps for 8 seconds, the card is cleaned and the Linux desktop returns](gorsel/sema.en.svg)
 
 > [!WARNING]
-> This setup has been tested on **one computer only** (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). The scripts here are a generalised copy of the setup that works on that machine. The copy itself has completed **only one real round trip**, on that same computer, without problems; it has never been tried on other hardware. Details: [What was tested, what was not](#-what-was-tested-what-was-not)
+> This setup has been tested on **one computer only** (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). The scripts here are a generalised copy of the setup that works on that machine. The copy itself has completed **two real round trips** on that same computer (one with macOS, one with Windows 11), both without a reboot; it has never been tried on other hardware. Details: [What was tested, what was not](#-what-was-tested-what-was-not)
 
 ## 📚 Contents
 
@@ -49,10 +49,12 @@ That nap is the key idea of this repo. Some AMD cards crash the Linux driver if 
 | Topic | Status |
 |---|---|
 | The original setup, with macOS Sequoia 15 | 10 real switches. On the first 2 returns the card did not come back and Linux rebooted itself cleanly. After the sleep step was added, 8 out of 8 returns finished without a reboot |
-| The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **1 real round trip** was made with macOS Sequoia 15: no reboot, and the desktop was back about 17 seconds after the VM shut down. The watchdog's recovery paths have **not been tested** in a real failure |
-| `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. `kur.sh` was installed on one real system; `kaldir.sh` has **not been run on a real system** |
-| `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it**; the real test used a GPU VM that already existed |
-| Windows 11 with this repo | Installed as a second VM on the same computer. **Not tested in a real switch yet** |
+| The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **2 real round trips** were made on the same computer; see the next two rows. The watchdog's recovery paths have **not been tested** in a real failure |
+| macOS Sequoia 15 with this repo | **Tested: 1 real round trip.** No reboot, and the desktop was back about 17 seconds after the VM shut down. Since then only the NVRAM backup step of the switch script has changed; the new version ran in the Windows switch |
+| Windows 11 with this repo | **Tested: 1 real round trip**, installed side by side as a second VM. No reboot, the desktop was back in about 19 seconds, and there were no graphics card errors in the log |
+| Resizable BAR inside Windows | The VM was given the full 8 GB window in the Windows switch. Whether Windows really uses it has **not been verified** |
+| `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. `kur.sh` was used on one real system, side by side for two VMs; `kaldir.sh` has **not been run on a real system** |
+| `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it**; the real tests used GPU VMs that already existed |
 | AMD cards other than the RX 6600 | **Untested** |
 | NVIDIA and Intel graphics cards | **Unsupported and untested**; the scripts are written for `amdgpu` |
 | Intel CPUs | **Untested** |
@@ -108,7 +110,7 @@ Script and file names are Turkish, but you only need a few: `denetle` = check, `
 ### Step 1: Is this computer suitable?
 
 ```bash
-git clone <this repository's address>
+git clone https://github.com/KZLTRK/one-click-single-gpu-passthrough.git
 cd one-click-single-gpu-passthrough
 ./denetle.sh --en
 ```
@@ -242,7 +244,7 @@ grep 'dönüş bitti' /var/log/tek-gpu.log
 | See what happened | `less /var/log/tek-gpu.log` |
 
 > [!NOTE]
-> On the way back it is **normal** for the screen to go black and the PC to look switched off: it sleeps for a few seconds, it does not reboot. On the tested computer the desktop was back in about 17 seconds. You get a fresh session; the applications that were open before the switch have been closed. To check whether there was a reboot, run `uptime -s`; it prints when the PC was started.
+> On the way back it is **normal** for the screen to go black and the PC to look switched off: it sleeps for a few seconds, it does not reboot. On the tested computer the desktop was back in about 17 seconds from macOS and about 19 seconds from Windows. You get a fresh session; the applications that were open before the switch have been closed. To check whether there was a reboot, run `uptime -s`; it prints when the PC was started.
 
 Do not press any keys while the PC naps on the way back. It is too short for a coffee and just long enough to get curious.
 
@@ -347,7 +349,7 @@ Also for Windows 11:
   sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
   ```
 
-  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting.
+  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting. One real round trip was made with the full window; whether Windows uses it was not verified, so check the Resizable BAR line in your graphics software yourself.
 - **Shutting down:** Choose **Shut down** in the Start menu, not "Restart". Do not start a Windows update while the trial limit is active; when the limit runs out, the VM may be forced off.
 
 ## 🧹 Undo
