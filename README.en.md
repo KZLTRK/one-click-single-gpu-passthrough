@@ -52,7 +52,7 @@ That nap is the key idea of this repo. Some AMD cards crash the Linux driver if 
 | The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **2 real round trips** were made on the same computer; see the next two rows. The watchdog's recovery paths have **not been tested** in a real failure |
 | macOS Sequoia 15 with this repo | **Tested: 1 real round trip.** No reboot, and the desktop was back about 17 seconds after the VM shut down. Since then only the NVRAM backup step of the switch script has changed; the new version ran in the Windows switch |
 | Windows 11 with this repo | **Tested: 1 real round trip**, installed side by side as a second VM. No reboot, the desktop was back in about 19 seconds, and there were no graphics card errors in the log |
-| Resizable BAR inside Windows | The VM was given the full 8 GB window in the Windows switch. Whether Windows really uses it has **not been verified** |
+| Resizable BAR inside Windows | **Confirmed with the original setup:** on 2026-12-29 the user saw it enabled inside Windows 11 and used it without problems. In the 2026-12-30 switch with the version in this repo the VM was again given the full 8 GB window, but it was **not separately checked** from inside Windows. The steps that resize the window are the same in both versions; the only difference is the starting setting: the original setup tried the full size by itself, while this repo starts at 256 MB and waits for the `bar tam` command |
 | `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. `kur.sh` was used on one real system, side by side for two VMs; `kaldir.sh` has **not been run on a real system** |
 | `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it**; the real tests used GPU VMs that already existed |
 | AMD cards other than the RX 6600 | **Untested** |
@@ -349,7 +349,7 @@ Also for Windows 11:
   sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
   ```
 
-  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting. One real round trip was made with the full window; whether Windows uses it was not verified, so check the Resizable BAR line in your graphics software yourself.
+  If you shut Windows down from the Start menu on the next switch, the setting becomes permanent. If you use the power button or the VM crashes, it falls back to 256 MB by itself. This does not change the BIOS setting. On the tested computer Resizable BAR was seen enabled inside Windows with the original setup; in the switch with the version in this repo the full window was given, but it was not separately checked from inside Windows. On your own computer, check the Resizable BAR line in your graphics software.
 - **Shutting down:** Choose **Shut down** in the Start menu, not "Restart". Do not start a Windows update while the trial limit is active; when the limit runs out, the VM may be forced off.
 
 ## 🧹 Undo

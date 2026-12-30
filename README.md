@@ -52,7 +52,7 @@ Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makined
 | Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. Aynı bilgisayarda **2 gerçek gidiş dönüş** yapıldı, ayrıntısı alttaki iki satırda. Bekçinin kurtarma yolları gerçek bir arızada **denenmedi** |
 | Bu depoyla macOS Sequoia 15 | **Denendi: 1 gerçek gidiş dönüş.** Yeniden başlatma olmadı, sanal makine kapandıktan yaklaşık 17 saniye sonra masaüstü geldi. O denemeden sonra geçiş betiğinde yalnız NVRAM yedekleme adımı değişti; yeni hâli Windows geçişinde çalıştı |
 | Bu depoyla Windows 11 | **Denendi: 1 gerçek gidiş dönüş**, ikinci makine olarak yan yana kurulumla. Yeniden başlatma olmadı, yaklaşık 19 saniyede masaüstü geldi, günlükte ekran kartı hatası yok |
-| Windows içinde Resizable BAR | Windows geçişinde sanal makineye 8 GB'lık tam pencere verildi. Windows'un bunu gerçekten kullandığı **doğrulanmadı** |
+| Windows içinde Resizable BAR | **Özgün düzenekle doğrulandı:** 2026-12-29'da kullanıcı Windows 11 içinde açık olduğunu gördü ve sorunsuz kullandı. Bu depodaki sürümle 2026-12-30'da yapılan geçişte sanal makineye yine 8 GB'lık tam pencere verildi, ama Windows içinden **ayrıca denetlenmedi**. Pencereyi boyutlandıran adımlar iki sürümde aynı; tek fark başlangıç ayarı: özgün düzenek tam boyu kendiliğinden deniyordu, bu depo 256 MB ile başlar ve `bar tam` komutunu bekler |
 | `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. `kur.sh` bir gerçek sisteme, iki makine için yan yana kuruldu; `kaldir.sh` **gerçek sistemde çalıştırılmadı** |
 | `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı**; gerçek denemeler, önceden var olan kartlı makinelerle yapıldı |
 | RX 6600 dışındaki AMD kartlar | **Denenmedi** |
@@ -347,7 +347,7 @@ Windows 11 için ayrıca:
   sudo /usr/local/lib/tek-gpu-windows/gecis.sh bar tam
   ```
 
-  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez. Tam pencereyle bir gerçek gidiş dönüş yapıldı; Windows'un onu kullandığı doğrulanmadı, ekran kartı yazılımınızın Resizable BAR satırından kendiniz bakın.
+  Sonraki geçişte Windows'u Başlat menüsünden kapatırsanız ayar kalıcı olur. Güç düğmesiyle kapatırsanız ya da makine çökerse kendiliğinden 256 MB'a döner. Bu, BIOS'taki ayarı değiştirmez. Denenen bilgisayarda Resizable BAR, özgün düzenekle Windows içinde açık görüldü; bu depodaki sürümle yapılan geçişte tam pencere verildi ama Windows içinden ayrıca bakılmadı. Kendi bilgisayarınızda ekran kartı yazılımının Resizable BAR satırından denetleyin.
 - **Kapatma:** Başlat menüsünden **Kapat**'ı seçin, "Yeniden başlat"ı değil. Süre sınırı açıkken Windows güncellemesi başlatmayın; sınır dolunca makine zorla kapatılabilir.
 
 ## 🧹 Geri alma
