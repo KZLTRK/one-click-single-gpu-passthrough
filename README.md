@@ -7,7 +7,7 @@ Bilgisayarınızda **tek** ekran kartı var ve onu hem Linux hem de bir sanal ma
 ![Gidiş ve dönüş şeması: Linux masaüstü kapanır, kart sanal makineye geçer; sanal makine kapanınca bilgisayar 8 saniye uyur, kart temizlenir ve Linux masaüstü geri gelir](gorsel/sema.svg)
 
 > [!WARNING]
-> Bu düzenek **yalnızca bir bilgisayarda** denendi (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). Depodaki betikler, o bilgisayarda çalışan düzeneğin genelleştirilmiş kopyasıdır. **Kopyanın kendisi gerçek bir geçişte henüz denenmedi**; yalnız sahte sistemde sınandı. Ayrıntı: [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
+> Bu düzenek **yalnızca bir bilgisayarda** denendi (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). Depodaki betikler, o bilgisayarda çalışan düzeneğin genelleştirilmiş kopyasıdır. Kopyanın kendisiyle aynı bilgisayarda **yalnızca bir gerçek gidiş dönüş** yapıldı ve sorunsuz bitti; başka donanımda hiç denenmedi. Ayrıntı: [Ne denendi, ne denenmedi](#-ne-denendi-ne-denenmedi)
 
 ## 📚 İçindekiler
 
@@ -48,9 +48,9 @@ Dönüşteki uyku bu deponun püf noktasıdır. Bazı AMD kartlar, sanal makined
 | Konu | Durum |
 |---|---|
 | Özgün düzenek, macOS Sequoia 15 ile | 10 gerçek geçiş. İlk 2 dönüşte kart geri gelmedi ve Linux kendini düzgünce yeniden başlattı. Uyku adımı eklendikten sonraki 8 dönüşün 8'i yeniden başlatmasız bitti |
-| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. **Gerçek geçişte denenmedi** |
-| `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. **Gerçek sisteme kurulmadı** |
-| `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı** |
+| Bu depodaki genelleştirilmiş betikler | Sahte sistemde 40 geçiş ve 15 bekçi senaryosu geçti. macOS Sequoia 15 ile **1 gerçek gidiş dönüş** yapıldı: yeniden başlatma olmadı, sanal makine kapandıktan yaklaşık 17 saniye sonra masaüstü geldi. Bekçinin kurtarma yolları gerçek bir arızada **denenmedi** |
+| `kur.sh` ve `kaldir.sh` | Sahte bir kök klasörde kurma, yedekleme ve geri alma denendi. `kur.sh` bir gerçek sisteme kuruldu; `kaldir.sh` **gerçek sistemde çalıştırılmadı** |
+| `makine_uret.py` | Ürettiği tanım libvirt şemasına uyuyor. **O tanımla makine açılmadı**; gerçek deneme, önceden var olan kartlı bir makineyle yapıldı |
 | RX 6600 dışındaki AMD kartlar | **Denenmedi** |
 | NVIDIA ve Intel ekran kartları | **Desteklenmiyor, denenmedi**; betikler `amdgpu` sürücüsüne göre yazıldı |
 | Intel işlemciler | **Denenmedi** |
@@ -237,6 +237,9 @@ grep 'dönüş bitti' /var/log/tek-gpu.log
 | 15 dakikalık sınırı geri açmak | `sudo /usr/local/lib/tek-gpu/gecis.sh sure ac` |
 | Ne olduğunu görmek | `less /var/log/tek-gpu.log` |
 
+> [!NOTE]
+> Dönüşte ekranın kararması ve bilgisayarın kapanmış gibi görünmesi **normaldir**: bilgisayar birkaç saniye uyur, yeniden başlamaz. Denenen bilgisayarda masaüstü yaklaşık 17 saniyede geldi. Karşınıza yeni bir oturum çıkar; geçişten önce açık olan uygulamalar kapanmıştır. Yeniden başlatma olup olmadığını `uptime -s` ile görebilirsiniz; bilgisayarın açılış saatini yazar.
+
 Dönüşte bilgisayar uyurken klavyeye basmayın. Kahve tazelemek için kısa, meraktan tuşa basmak için uzun bir süre.
 
 ## 🆘 Siyah ekrandan kurtarma
@@ -288,12 +291,13 @@ Günlükteki son satır "saniyelik uyku" diyorsa bilgisayar uykudan uyanamamış
 
 ## 🐛 Bilinen sorunlar
 
-Özgün düzenekte görülenler:
+Denenen bilgisayarda görülenler:
 
 - **iMessage ve FaceTime oturumu kapanıyor.** macOS'ta giriş yapılıyor, birkaç saniye sonra Apple sunucusu kaydı `6001` yanıtıyla geri çeviriyor. Nedeni kanıtlanmadı, çözümü yok.
 - **Dönüşte anakart sesi bazen kayboluyor** ve yalnız HDMI sesi görünüyor. Bu depoda onarım betiği yok, çünkü çözüm ses yongasına göre değişiyor. Kendi betiğiniz varsa `DONUS_KOMUTU` satırına yazın; yoksa bilgisayarı yeniden başlatmayı deneyin.
 - **macOS bazen 180 Hz yerine en çok 120 Hz sunuyor.** Nedeni kanıtlanmadı.
 - **Kartın HDMI/DisplayPort sesi sanal makineye verilmiyor.** Bilerek: verilince kart dönüşte kayboluyordu. Ses için anakart sesini ya da USB kulaklık kullanın.
+- **Uyarı penceresi 15 dakikalık sınırdan söz etmeyi sürdürüyor**, sınır kalktıktan sonra bile. Yalnız yazı yanlış: pencere, yöneticiye ait durum klasörünü okuyamıyor. Gerçek durumu `sudo /usr/local/lib/tek-gpu/gecis.sh sure` gösterir.
 - **RX 6600 dışında `YAZMAC=hayir` kalmalı.** Bu ayar kartın içinden Navi 23'e özgü adresleri okur.
 
 Dağıtım farkları (denenmedi): betikler `libvirtd.service`, `display-manager.service` ve systemd bekler. Güncelleme denetimi yalnız pacman'i tanır.

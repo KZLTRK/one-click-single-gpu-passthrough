@@ -7,7 +7,7 @@ You have **one** graphics card, and both Linux and a virtual machine want it. Th
 ![Round-trip diagram: the Linux desktop closes and the card moves to the VM; when the VM shuts down the PC sleeps for 8 seconds, the card is cleaned and the Linux desktop returns](gorsel/sema.en.svg)
 
 > [!WARNING]
-> This setup has been tested on **one computer only** (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). The scripts here are a generalised copy of the setup that works on that machine. **The copy itself has not been used for a real switch yet**; it has only been tested against a fake system. Details: [What was tested, what was not](#-what-was-tested-what-was-not)
+> This setup has been tested on **one computer only** (Ryzen 3 3300X, RX 6600, A520M-A PRO, CachyOS). The scripts here are a generalised copy of the setup that works on that machine. The copy itself has completed **only one real round trip**, on that same computer, without problems; it has never been tried on other hardware. Details: [What was tested, what was not](#-what-was-tested-what-was-not)
 
 ## 📚 Contents
 
@@ -48,9 +48,9 @@ That nap is the key idea of this repo. Some AMD cards crash the Linux driver if 
 | Topic | Status |
 |---|---|
 | The original setup, with macOS Sequoia 15 | 10 real switches. On the first 2 returns the card did not come back and Linux rebooted itself cleanly. After the sleep step was added, 8 out of 8 returns finished without a reboot |
-| The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **Not tested in a real switch** |
-| `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. **Not installed on a real system** |
-| `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it** |
+| The generalised scripts in this repo | 40 switch scenarios and 15 watchdog scenarios pass on a fake system. **1 real round trip** was made with macOS Sequoia 15: no reboot, and the desktop was back about 17 seconds after the VM shut down. The watchdog's recovery paths have **not been tested** in a real failure |
+| `kur.sh` and `kaldir.sh` | Install, backup and undo were tested in a fake root folder. `kur.sh` was installed on one real system; `kaldir.sh` has **not been run on a real system** |
+| `makine_uret.py` | Its output matches the libvirt schema. **No VM was started from it**; the real test used a GPU VM that already existed |
 | AMD cards other than the RX 6600 | **Untested** |
 | NVIDIA and Intel graphics cards | **Unsupported and untested**; the scripts are written for `amdgpu` |
 | Intel CPUs | **Untested** |
@@ -239,6 +239,9 @@ grep 'dönüş bitti' /var/log/tek-gpu.log
 | Turn the 15-minute limit back on | `sudo /usr/local/lib/tek-gpu/gecis.sh sure ac` |
 | See what happened | `less /var/log/tek-gpu.log` |
 
+> [!NOTE]
+> On the way back it is **normal** for the screen to go black and the PC to look switched off: it sleeps for a few seconds, it does not reboot. On the tested computer the desktop was back in about 17 seconds. You get a fresh session; the applications that were open before the switch have been closed. To check whether there was a reboot, run `uptime -s`; it prints when the PC was started.
+
 Do not press any keys while the PC naps on the way back. It is too short for a coffee and just long enough to get curious.
 
 ## 🆘 Black screen recovery
@@ -290,12 +293,13 @@ After changing `ayar.conf`, run `sudo ./kur.sh --apply` again. If you changed th
 
 ## 🐛 Known issues
 
-Seen on the original setup:
+Seen on the tested computer:
 
 - **iMessage and FaceTime sign out.** Sign-in works, then a few seconds later Apple's server rejects the registration with `6001`. The cause is unproven and there is no fix.
 - **Motherboard audio sometimes disappears after the return**, leaving only HDMI audio. This repo has no repair script because the fix depends on the audio chip. If you have your own script, put it in the `DONUS_KOMUTU` line; otherwise try a reboot.
 - **macOS sometimes offers at most 120 Hz instead of 180 Hz.** The cause is unproven.
 - **The card's HDMI/DisplayPort audio is not passed to the VM.** This is deliberate: passing it made the card vanish on return. Use motherboard audio or a USB headset.
+- **The warning dialog keeps mentioning the 15-minute limit**, even after the limit has been removed. Only the text is wrong: the dialog cannot read the state folder, which belongs to root. `sudo /usr/local/lib/tek-gpu/gecis.sh sure` shows the real state (`süre sınırı yok` means no limit).
 - **Keep `YAZMAC=hayir` ("no") on anything other than an RX 6600.** This setting reads Navi 23-specific addresses inside the card.
 
 Distribution differences (untested): the scripts expect `libvirtd.service`, `display-manager.service` and systemd. The update check only knows pacman.
